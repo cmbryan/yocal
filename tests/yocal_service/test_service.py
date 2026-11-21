@@ -71,7 +71,7 @@ def test_api_service_and_date_validation(tmp_path, monkeypatch):
     assert c.get("/api/service?date=2026-11-16&service=matins").status_code == 422
     assert c.get("/api/service?service=nope&date=2026-11-15").status_code == 404
     ids = [s["id"] for s in c.get("/api/services").get_json()]
-    assert ids == ["vespers", "matins", "liturgy", "agape"]
+    assert ids == ["vespers", "matins", "liturgy", "typika", "agape"]
 
 
 def test_api_adjacent_dates_per_service(tmp_path, monkeypatch):

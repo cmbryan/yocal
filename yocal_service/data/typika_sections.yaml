@@ -1,0 +1,51 @@
+# Typika (Sunday reader's service without a priest) section map for the parish web page
+# https://yorkorthodox.org/wp/praying-at-home-2/typika/ ("Typika for use by the Laity at home").
+# Structure only -- never page text. Extracted locally into yocal_service/local/typika_template.json (git-ignored):
+#   python -m yocal_service.build_template <URL or saved .html> --service typika
+#
+# The page is regenerated weekly with that week's variable parts embedded: every variable span is replaced by a slot,
+# so any week's page gives the same template. No Rules of its own: the slots are filled from the Liturgy's Rules
+# resolution (compose.RULES_SERVICE). Bold page text -> role People (everyone), normal type -> Reader.
+#
+#   start:      regex on a page line (heading / rubric / text) that opens the section; absent = a section of slots only
+#   keep_first: the anchor line is itself text (kept)
+#   replace:    the whole section body becomes these slot(s)
+#   spans:      [{after|start, until, slot}] item ranges replaced by a slot (no after/start: from the section's first item)
+#   dedupe:     drop repeated paragraphs (the page repeats the patron's apolytikion)
+#   form:       section shown only in this form (church | home)
+# forms:        blocks shown only in one form, matched on their text
+# festal_hymns: same as liturgy_sections.yaml. Only the megalynarion: the Typika always keeps the Typical Psalms and
+#               Beatitudes (never festal antiphons / entrance hymn / trisagion).
+format: html
+
+forms:
+  - {match: '^The Epistle and Gospel are said, not chanted', form: home}
+
+festal_hymns:
+  - {slot: liturgy.megalynarion, section: theotokion, drop: [{t: '^line$'}]}
+
+sections:
+  - {id: opening, start: '^The whole service may be prayed|^All stand$', title: Opening Prayers, keep_first: true}
+  - {id: typical_psalms, start: '^The Typical Psalms', title: The Typical Psalms}
+  - {id: beatitudes, start: '^The Beatitudes$', title: The Beatitudes}
+  - {id: prokeimenon, title: The Prokeimenon, form: church, replace: prokeimenon}
+  - {id: epistle, start: '^The Epistle$', title: The Epistle, replace: [epistle_intro, epistle]}
+  - {id: alleluia, title: The Alleluia, form: church, replace: alleluia}
+  - {id: gospel, start: '^The Gospel$', title: The Gospel, replace: [gospel_intro, gospel]}
+  - {id: heavenly_choir, start: '^The heavenly choir praises you', title: The Heavenly Choir, keep_first: true}
+  - {id: creed, start: '^The Creed$', title: The Creed}
+  - {id: penitential, start: '^The Penitential Prayer$', title: The Penitential Prayer}
+  - {id: lords_prayer, start: '^The Lord.s Prayer$', title: The Lord's Prayer}
+  - id: kontakion
+    start: '^Kontakion$'
+    title: Kontakion
+    spans: [{until: '^Lord, have mercy\.?\s*\(x40\)', slot: kontakion}]
+  - {id: hours, start: '^The Prayer of the Hours$', title: The Prayer of the Hours}
+  - {id: psalm_33, start: '^Psalm 33$', title: Psalm 33}
+  - id: apolytikia
+    start: '^The Apolytikia$'
+    title: The Apolytikia
+    dedupe: true
+    spans: [{until: 'Patron of the Parish', slot: apolytikia}]   # Rules' apolytikia; the parish patron's (fixed) stays, as in the Liturgy booklet
+  - {id: theotokion, start: '^The Theotokion$', title: The Theotokion}
+  - {id: dismissal, start: '^The Dismissal$', title: The Dismissal}

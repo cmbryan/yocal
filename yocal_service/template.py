@@ -1,7 +1,8 @@
-"""Extract the Divine Liturgy text from the parish choir PDF into a section/block template.
+"""Extract a service's fixed text into a section/block template: the parish choir PDF (Liturgy, Matins) or the parish
+Typika web page (`format: html` in the section map).
 
 The PDF mixes text with embedded notation; notation noise is filtered out. Output goes to a local,
-git-ignored JSON (the PDF text is copyrighted and must not be committed).
+git-ignored JSON (the source text is copyrighted and must not be committed).
 """
 from __future__ import annotations
 
@@ -10,13 +11,15 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
+from html.parser import HTMLParser
 
 import yaml
 
 HERE = os.path.dirname(__file__)
 LOCAL = os.path.join(HERE, "local")
 # service -> (section map, extracted template, begin/end markers are in the map as `begin:` / `end:`)
-CONFIGS = {"liturgy": os.path.join(HERE, "data", "liturgy_sections.yaml"), "matins": os.path.join(HERE, "data", "matins_sections.yaml")}
+CONFIGS = {s: os.path.join(HERE, "data", f"{s}_sections.yaml") for s in ("liturgy", "matins", "typika")}
 TEMPLATES = {s: os.path.join(LOCAL, f"{s}_template.json") for s in CONFIGS}
 CONFIG, TEMPLATE = CONFIGS["liturgy"], TEMPLATES["liturgy"]
 
@@ -190,18 +193,24 @@ def _bracket_blocks(blocks: list, conds: list | None = None) -> list:
     return out
 
 
-_CFG = None
+_CFG = {}
 
 
-def config() -> dict:
-    global _CFG
-    if _CFG is None:
-        _CFG = yaml.safe_load(open(CONFIG, encoding="utf-8"))
-    return _CFG
+def config(service: str = "liturgy") -> dict:
+    if service not in _CFG:
+        _CFG[service] = yaml.safe_load(open(CONFIGS[service], encoding="utf-8"))
+    return _CFG[service]
+
+
+def festal_cfgs(service: str = "liturgy") -> list:
+    """Where the festal hymns the Rules appoint replace template blocks (`festal_hymns:` of the service's section map)."""
+    return config(service).get("festal_hymns", []) if service in CONFIGS else []
 
 
 def build(pdf: str, config: str = CONFIG, service: str = "liturgy") -> dict:
     cfg = yaml.safe_load(open(config, encoding="utf-8"))
+    if cfg.get("format") == "html":
+        return build_html(pdf, cfg, service)
     lines = pdf_text(pdf).split("\n")
     begin = re.compile(cfg["begin"]) if cfg.get("begin") else LITURGY_START
     start = next(i for i, ln in enumerate(lines) if begin.search(ln))
@@ -230,6 +239,188 @@ def build(pdf: str, config: str = CONFIG, service: str = "liturgy") -> dict:
     return {"source": os.path.basename(pdf), "service": service, "sections": sections}
 
 
+# ------------------------------------------------------------------ web page (the parish Typika)
+RED = re.compile(r"#993300", re.I)  # the page's rubric colour
+_SKIP = ("h1", "h2", "h3", "h4", "h5", "h6", "script", "style")
+
+
+class _Runs(HTMLParser):
+    """Linear walk of the page's `.entry-content`: paragraphs -> lines (split at <br>) -> runs (text, bold, red).
+    A walk, not a tree: the page's tags are often unbalanced (unclosed <p>, text outside any <p>)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.paras, self.para = [], None
+        self.on = self.depth = self.skip = self.bold = 0
+        self.red = []
+
+    def _close(self):
+        if self.para:
+            self.paras.append(self.para)
+        self.para = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "div":
+            if self.on:
+                self.depth += 1
+            elif "entry-content" in (a.get("class") or "").split():
+                self.on = self.depth = 1
+            return
+        if not self.on:
+            return
+        if tag in _SKIP:
+            self._close()
+            self.skip += 1
+        elif tag == "p":
+            self._close()
+            self.bold, self.red = 0, []  # formatting never runs across paragraphs
+        elif tag == "br":
+            if self.para is not None:
+                self.para.append([])
+        elif tag in ("strong", "b"):
+            self.bold += 1
+        elif tag == "span":
+            self.red.append(bool(RED.search(a.get("style") or "")))
+
+    def handle_endtag(self, tag):
+        if tag == "div" and self.on:
+            self.depth -= 1
+            if not self.depth:
+                self._close()
+                self.on = 0
+            return
+        if not self.on:
+            return
+        if tag in _SKIP:
+            self.skip = max(0, self.skip - 1)
+        elif tag == "p":
+            self._close()
+        elif tag in ("strong", "b"):
+            self.bold = max(0, self.bold - 1)
+        elif tag == "span" and self.red:
+            self.red.pop()
+
+    def handle_data(self, data):
+        if not self.on or self.skip or (self.para is None and not data.strip()):
+            return
+        if self.para is None:
+            self.para = [[]]
+        self.para[-1].append((data, self.bold > 0, any(self.red)))
+
+
+def _ws(t: str) -> str:
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _line_segments(runs: list) -> list:
+    """One line's runs -> [(role, text)]: bold = People (everyone), normal type = Reader. Red marks ('+', '(x3)') and
+    punctuation-only runs go with the text before them (at the start of a line: with the text after them)."""
+    segs, pre = [], ""
+    for text, bold, red in runs:
+        if red or not re.search(r"[A-Za-z]", text):
+            if segs:
+                segs[-1][1] += text
+            else:
+                pre += text
+            continue
+        role = "People" if bold else "Reader"
+        if segs and segs[-1][0] == role:
+            segs[-1][1] += text
+        else:
+            segs.append([role, pre + text])
+            pre = ""
+    return [(r, _ws(t)) for r, t in segs if _ws(t)]
+
+
+def html_items(html: str) -> list:
+    """Page -> flat items {kind: heading|rubric|line, role, text, para}. A line wholly in the rubric colour is a heading when it
+    opens a paragraph that has more lines, else a rubric."""
+    p = _Runs()
+    p.feed(html)
+    p.close()
+    p._close()
+    items = []
+    for n, para in enumerate(p.paras):
+        lines = [ln for ln in para if _ws("".join(t for t, _, _ in ln))]
+        for i, ln in enumerate(lines):
+            if all(red for t, _, red in ln if t.strip()):
+                items.append({"kind": "heading" if i == 0 and len(lines) > 1 else "rubric", "text": _ws("".join(t for t, _, _ in ln)), "para": n})
+                continue
+            for role, t in _line_segments(ln):
+                prev = items[-1] if items else None
+                if prev and prev["kind"] == "line" and prev["para"] == n and prev["role"] == role:
+                    prev["text"] += "\n" + t  # the verses of one paragraph stay one block, a verse per line
+                else:
+                    items.append({"kind": "line", "role": role, "text": t, "para": n})
+    return items
+
+
+def _span_items(items: list, spans: list) -> list:
+    """Replace item ranges by slot markers. Span: {after|start: regex (default: the section's first item), until: regex (default: end), slot}."""
+    for sp in spans or []:
+        rx = sp.get("after") or sp.get("start")
+        begin = 0
+        if rx:
+            i = next((k for k, it in enumerate(items) if it["kind"] != "slot" and re.search(rx, it["text"])), None)
+            if i is None:
+                print(f"warning: span {sp['slot']}: {rx} not found", file=sys.stderr)
+                continue
+            begin = i + 1 if "after" in sp else i
+        u = re.compile(sp["until"]) if sp.get("until") else None
+        end = next((j for j in range(begin, len(items)) if u and items[j]["kind"] != "slot" and u.search(items[j]["text"])), len(items))
+        items = items[:begin] + [{"kind": "slot", "slot": sp["slot"]}] + items[end:]
+    return items
+
+
+def read_source(src: str) -> str:
+    if re.match(r"https?://", src):
+        req = urllib.request.Request(src, headers={"User-Agent": "yocal-chant-stand"})
+        return urllib.request.urlopen(req, timeout=60).read().decode("utf-8", "replace")
+    return open(src, encoding="utf-8").read()
+
+
+def build_html(src: str, cfg: dict, service: str) -> dict:
+    """Web page -> template. Section anchors and variable spans come from the section map; every variable span (that week's
+    readings, kontakion, apolytikia) becomes a slot, so any week's page gives the same template."""
+    items = html_items(read_source(src))
+    anchors, pos = [], 0
+    for sc in cfg["sections"]:
+        if not sc.get("start"):
+            anchors.append((sc, None))  # no page text: a section made of slots only
+            continue
+        rx = re.compile(sc["start"])
+        i = next((k for k in range(pos, len(items)) if rx.search(items[k]["text"])), None)
+        if i is None:
+            print(f"warning: anchor for {sc['id']} not found ({sc['start']})", file=sys.stderr)
+            continue
+        anchors.append((sc, i))
+        pos = i + 1
+    sections = []
+    for k, (sc, i) in enumerate(anchors):
+        body = []
+        if i is not None:
+            end = next((j for _, j in anchors[k + 1:] if j is not None), len(items))
+            body = items[i if sc.get("keep_first") else i + 1:end]
+        if sc.get("replace"):
+            rep = sc["replace"]
+            body = [{"kind": "slot", "slot": s} for s in ([rep] if isinstance(rep, str) else rep)]
+        blocks, seen = [], set()
+        for it in _span_items(body, sc.get("spans")):
+            if it["kind"] == "slot":
+                blocks.append({"t": "slot", "slot": it["slot"]})
+                continue
+            if sc.get("dedupe") and it["text"] in seen:  # the page sometimes repeats a paragraph
+                continue
+            seen.add(it["text"])
+            b = {"t": "line", "role": it["role"], "text": it["text"]} if it["kind"] == "line" else {"t": it["kind"], "text": it["text"]}
+            form = next((c["form"] for c in cfg.get("forms", []) if re.search(c["match"], it["text"])), None)
+            blocks.append({**b, "form": form} if form else b)
+        sections.append({"id": sc["id"], "title": sc["title"], "optional": bool(sc.get("optional")), "exclude": False, "blocks": blocks,
+                         "music": sc.get("music", []), "dcs_text": None, **({"form": sc["form"]} if sc.get("form") else {})})
+    return {"source": src if re.match(r"https?://", src) else os.path.basename(src), "service": service, "sections": sections}
+
+
 def load(service: str = "liturgy") -> dict:
     path = TEMPLATES[service]
     if not os.path.exists(path):
@@ -240,7 +431,7 @@ def load(service: str = "liturgy") -> dict:
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
-        print("usage: python -m yocal_service.build_template PDF [--out FILE]", file=sys.stderr)
+        print("usage: python -m yocal_service.build_template PDF|URL|HTML [--service liturgy|matins|typika] [--out FILE]", file=sys.stderr)
         return 1
     service = argv[argv.index("--service") + 1] if "--service" in argv else "liturgy"
     out = argv[argv.index("--out") + 1] if "--out" in argv else TEMPLATES[service]
