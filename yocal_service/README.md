@@ -32,7 +32,7 @@ Sunday reader's service without a priest (service `typika`). No Rules of its own
 - Forms (`form=`): **church** (default, as the parish variables sheet): Prokeimenon before the Epistle and Alleluia after it (Rules `liturgy.prokeimenon`/`liturgy.alleluia`), "Glory to you, Lord, glory to you." before and after the Gospel, the page's "said, not chanted … omitted" rubric hidden. **home**: the page as is (rubric, no Prokeimenon/Alleluia/Gospel responses). UI toggle shown only for the Typika.
 - Prokeimenon said as the sheet: Reader announces it (tone only when the hymn id carries one), refrain (Reader, People), verse(s) + refrain, then "first half …" / "… second half". No clergy lines: Deacon/Priest -> Reader, Choir -> People.
 - Apolytikia: all of `liturgy.apolytikia`, then the parish patron's from the page (fixed, as in the Liturgy booklet). Kontakion: `liturgy.kontakion`. Readings: calendar DB.
-- Theotokion: `festal_hymns:` placement of `liturgy.megalynarion` (as "It is truly meet" in the Liturgy): an ordinary Sunday keeps the page's text.
+- Theotokion: `festal_hymns:` placement of `liturgy.megalynarion` (as "It is truly meet" in the Liturgy): an ordinary Sunday keeps the page's text, and so does a St Basil Sunday (his megalynarion belongs to his Liturgy; `except:` in the YAML).
 - Always the Typical Psalms (102, 145) and Beatitudes: festal antiphons / entrance hymn / trisagion are never placed. Dismissal: the page's fixed text.
 - Not covered: Paschal-season changes (commented out on the page); no music.
 

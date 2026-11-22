@@ -111,6 +111,9 @@ def test_typika_never_festal_antiphons_and_theotokion_follows_megalynarion(tpl):
     th = {s["id"]: s for s in p["sections"]}["theotokion"]["blocks"]
     assert [b["t"] for b in th] == ["variable"] and th[0]["slot"] == "theotokion_festal" and th[0]["paragraphs"][0]["hymn"] == "mov/0/megalynarion"
     assert all(not s.endswith("_festal") or s == "theotokion_festal" for s in _variables(p))
+    b = _compose("2026-03-15")  # Lent 3: the Rule gives St Basil's megalynarion (his Liturgy) -> the Typika keeps the page's Theotokion
+    assert [h["id"] for h in b["hymns"]["liturgy.megalynarion"]] == ["lit/megalynarion/basil"]
+    assert [x["t"] for x in {s["id"]: s for s in b["sections"]}["theotokion"]["blocks"]] == ["line"]
 
 
 @needs_db

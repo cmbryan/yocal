@@ -441,6 +441,8 @@ def festal_hymns(ctx: dict, sec_id: str, blocks: list, cfgs: list, captions: dic
         hs = ctx["hymns"].get(c["slot"]) or []
         if c.get("n"):
             hs = [h for h in hs if h.meta.get("n") == c["n"]]
+        if c.get("except"):  # hymn ids this service never places (the Typika: St Basil's megalynarion, no Liturgy being served)
+            hs = [h for h in hs if not re.search(c["except"], h.id)]
         if not hs:
             continue
         dropped = [b for b in blocks if any(_bmatch(b, m) for m in c.get("drop", []))]

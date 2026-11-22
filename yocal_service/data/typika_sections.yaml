@@ -21,8 +21,10 @@ format: html
 forms:
   - {match: '^The Epistle and Gospel are said, not chanted', form: home}
 
+#               except: hymn ids never placed. St Basil's megalynarion belongs to his Liturgy, not served at a Typika (parish decision
+#               2026-11-22): those Sundays keep the page's Theotokion.
 festal_hymns:
-  - {slot: liturgy.megalynarion, section: theotokion, drop: [{t: '^line$'}]}
+  - {slot: liturgy.megalynarion, section: theotokion, drop: [{t: '^line$'}], except: '^lit/megalynarion/basil$'}
 
 sections:
   - {id: opening, start: '^The whole service may be prayed|^All stand$', title: Opening Prayers, keep_first: true}
