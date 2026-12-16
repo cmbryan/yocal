@@ -77,6 +77,11 @@
    fill: {owner: sunday, proper: false}, source: anca,
    locator: "inferred: an ordinary Sunday whose Epistle is the Sunday's has the tone of the week's prokeimenon (ANCA: '(For the Nth Sunday after Pentecost)')",
    status: inferred, evidence: "ANCA READ 2022-2026: 63 of 65 plain Sundays and 19 of 20 fore/after-feast-period Sundays are labelled '(For the Nth Sunday after Pentecost)'; Typikon silent; Triodion/Lent/Pascha Sundays are covered by their own Rules"}
+- {id: lit.alleluia.forefathers, slot: liturgy.alleluia, tier: 1, when: [{pred: sunday}, {pred: named_sunday_is, args: [forefathers]}],
+   fill: {tone: 8, hymns: [{id: named/forefathers/alleluia, label: "The Alleluia (Tone 8)", tone: 8}]},
+   source: parish, locator: "parish booklet 2026-12-13 (the Forefathers' own Alleluia, Tone 8)", status: inferred,
+   evidence: "parish booklet 261213 Matins & Liturgy",
+   conflict: {with: [lit.alleluia.t2], status: decided, note: "Proper Alleluia of the Sunday, not the tone of the week."}}
 - {id: lit.alleluia.t2, slot: liturgy.alleluia, tier: 4, when: [{pred: sunday}], fill: {tone: 2},
    source: typikon, locator: "Ch I s6 p.38", status: explicit}
 - {id: lit.alleluia.day_tone, slot: liturgy.alleluia, tier: 3, when: [{pred: sunday}, {pred: tone_known}], fill: {tone: "$tone"},

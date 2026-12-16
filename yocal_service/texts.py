@@ -192,6 +192,10 @@ def ingest_booklets(con) -> int:
     """Parish booklet prokeimena/Alleluia verses -> hymn ids (ordinary items: the booklet's Sunday tone; Forefathers: named Sunday)."""
     n = 0
     for it in booklet_readings.load():
+        forefathers = "Forefathers" in (it.get("prokeimenon") or {}).get("title", "")
+        for hid, parts in (it.get("hymns") or {}).items():
+            put(con, "parish", hid, "\n\n".join(parts), f"parish booklet {it['booklet']}", it.get("date") or "")
+            n += 1
         c = it.get("communion")
         if c and c.get("lines"):
             parts = _communion_parts(c["lines"])
@@ -205,7 +209,8 @@ def ingest_booklets(con) -> int:
             readers = [t for role, t in x["lines"] if role == "Reader"]
             if kind == "alleluia":
                 parts = readers
-                hid = f"lit/sun/t{x['tone']}/alleluia" if x["tone"] == it["sunday_tone"] else None
+                hid = (f"lit/sun/t{x['tone']}/alleluia" if x["tone"] == it["sunday_tone"]
+                       else "named/forefathers/alleluia" if forefathers and x["tone"] == 8 else None)
             else:
                 parts = readers[:2]
                 hid = ("named/forefathers/prokeimenon" if "Forefathers" in x["title"]

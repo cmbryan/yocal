@@ -4,6 +4,8 @@ from __future__ import annotations
 import datetime as dt
 import re
 
+from .hymns import named
+
 TBD = "[to be determined]"
 
 
@@ -31,6 +33,11 @@ def _tone(t):
     return f"Tone {t}"
 
 
+def _sunday_own(f) -> str | None:
+    """The designation of a named Sunday that has its own hymns in place of the calendar saint's."""
+    return f["desig"] if not f["principal_name"] and named(f) == "forefathers" else None
+
+
 def _apol(f, fill, liturgy=False):
     lines = [f"- Apolytikion of the Resurrection — Octoechos {_tone(fill['res_tone'])}"] if fill["res_tone"] else []
     if fill.get("feast"):  # fore/after-feast period (fore_after.yaml): great saint (if any), then the feast's troparion
@@ -42,6 +49,8 @@ def _apol(f, fill, liturgy=False):
         elif f.get("feast_period_class") == "saint":  # a saint's feast (Jun 24 p.417, Aug 29 p.466): Theotokion follows
             lines.append("- Theotokion (in the tone of the apolytikion it follows)")
         return lines
+    if fill["saint"] and _sunday_own(f):
+        return lines + [f"- Apolytikion of the {_sunday_own(f)}"] + (["- Apolytikion of the patron saint or feast of the temple"] if liturgy else [])
     if fill["saint"]:
         lines.append(f"- Apolytikion of {_short(f['principal_name'])} — Menaion {f['mmdd']}")
     if liturgy:
@@ -80,6 +89,8 @@ def describe(slot: str, res, f: dict):
         return [f"- Resurrectional kathismata hymns — Octoechos {_tone(fl['tone'])}"]
     if slot == "matins.kontakion" and fl.get("kind") in ("resurrectional", "both"):
         out = [f"- Resurrectional kontakion and oikos — Octoechos {_tone(fl['tone'])}"]
+        if fl["kind"] == "both" and _sunday_own(f):
+            return out + [f"- Kontakion and oikos of the {_sunday_own(f)}"]
         return out + ([f"- Kontakion of the feast ({_short(f.get('fore_after') or f['principal_name'])}) — Menaion {f['mmdd']}"] if fl["kind"] == "both" else [])
     if slot == "matins.prokeimenon":
         return [f"- Resurrectional prokeimenon — {_tone(fl['tone'])}"]
@@ -89,13 +100,14 @@ def describe(slot: str, res, f: dict):
         res = fl.get("res", fl["total"])
         if fl.get("other"):
             oth = " + ".join(str(n) for n in fl["other"])
-            whom = "the feast" if f.get("feast_period") else "the saint / commemoration"
+            whom = "the feast" if f.get("feast_period") else f"the {_sunday_own(f)}" if _sunday_own(f) else "the saint / commemoration"
             return [f"- {fl['total']} stichera: {res} resurrectional — Octoechos {_tone(f['tone'])}; {oth} for {whom}"]
         return [f"- {fl['total']} resurrectional stichera — Octoechos {_tone(f['tone'])}"]
     if slot == "matins.hypakoe":
         return [f"- Hypakoe — {_tone(fl['tone'])}"]
     if slot == "matins.exapostilaria":
-        return {"res": ["- Exapostilarion of the Eothinon"], "res_feast": ["- Exapostilarion of the Eothinon, then of the feast"],
+        return {"res": ["- Exapostilarion of the Eothinon and its Theotokion"],
+                "res_forefathers": ["- Exapostilarion of the Eothinon", "- Two for the Forefathers, then their Theotokion"], "res_feast": ["- Exapostilarion of the Eothinon, then of the feast"],
                 "res_feast2": ["- Exapostilarion of the Eothinon, then of the feast twice"]}.get(fl["kind"], ["- Exaposteilaria: not determined by the Rules yet"])
     if slot == "matins.synaxarion":
         return ["- Synaxarion of the day (plain reading)"]
@@ -132,7 +144,7 @@ def describe(slot: str, res, f: dict):
         elif fl.get("named_as", "").startswith("the Archangel"):
             names = f"{fl['author']}; {_short(f['principal_name'])} (in the bodiless-powers clause)"
         elif fl.get("named_as", "").startswith("the Sunday"):
-            names = f"{fl['author']}; {f['desig_g'] or f['desig']} (the Sunday's own commemoration)"
+            names = f"{fl['author']}; " + ("the holy Forefathers" if named(f) == "forefathers" else f"{f['desig_g'] or f['desig']} (the Sunday's own commemoration)")
         else:
             names = f"{fl['author']}" + (f"; {_dismissal_saint(f)}" if fl["saint_named"] else "")
         out = [f"- Great Dismissal naming: {names}"]

@@ -73,6 +73,17 @@ communion:
 
 # ids whose DCS key is not the pattern one (seen on DCS pages; reference only)
 dcs:
+  lit/matins/ps50/apostles: [["ho.ho03|hoMA.PostGospelApostles.text"]]
+  lit/matins/ps50/theotokos: [["ho.ho03|hoMA.PostGospelTheotokos.text"]]
+  lit/matins/ps50/idiomelon: [["ho.ho03|hoMA.SunPostGospelIdiomelon.text"]]
+  lit/matins/doxology/troparion: [["ho.ho03|hoMA.SunTroparion1.text"]]
+  # Sunday of the Forefathers Praises as DCS 2026-12-13 gives them: the first sticheron twice, then two from the 17th
+  named/forefathers/lauds1: [["me.m12.dFF|meMA.Lauds1.text"]]
+  named/forefathers/lauds2: [["me.m12.dFF|meMA.Lauds1.text"]]
+  named/forefathers/lauds3: [["me.m12.d17|meMA.Aposticha3.text"]]
+  named/forefathers/lauds4: [["me.m12.d17|meMA.Aposticha2.text"]]
+  named/forefathers/laudsverse1: [["menaion.verses|psVE.m12.dFF.aposverse.v1.text"]]
+  named/forefathers/laudsverse2: [["menaion.verses|psVE.m12.dFF.aposverse.v2.text"]]
   lit/matins/evlogetaria:   # Resurrectional Evlogetaria (DCS Sunday Matins page, ho03): each verse before its sticheron
     - ["ho.ho03|hoMA.ResEvlogVerse.text"]
     - ["ho.ho03|hoMA.ResEvlog1.text"]

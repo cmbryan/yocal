@@ -63,7 +63,7 @@ def test_dismissal_rules():
     d = hymns.dismissal(R("liturgy.dismissal", {"author": "John Chrysostom", "saint_named": True}), None, F)
     assert d["phrase"] == "he who rose from the dead" and d["saints"] == "St X"
     d = hymns.dismissal(R("liturgy.dismissal", {"author": "x", "saint_named": True, "named_as": "the Sunday's own commemoration"}), None, {**F, "desig_g": "Forefathers"})
-    assert d["saints"] == "Forefathers"
+    assert d["saints"] == "the holy Forefathers"
     assert hymns.dismissal(R("liturgy.dismissal", {"author": "x", "saint_named": False}), None, F)["saints"] is None
 
 

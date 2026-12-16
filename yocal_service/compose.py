@@ -54,8 +54,9 @@ _GOSPEL = {"Matthew": "St Matthew", "Mark": "St Mark", "Luke": "St Luke", "John"
 
 
 def _ref(ref: str) -> tuple:
-    """'1 Corinthians 4:5-8' -> ('1 Corinthians', '4:5–8')"""
-    m = re.match(r"^(.*?)\s+(\d[\d:,\-–; .]*\S*)$", (ref or "").strip())
+    """'1 Corinthians 4:5-8' -> ('1 Corinthians', '4:5–8'); a composite 'Luke 14:16-24; Matthew 22:14' is announced by its first book."""
+    ref = re.split(r";\s*(?=[1-3A-Z])", (ref or "").strip())[0]
+    m = re.match(r"^(.*?)\s+(\d[\d:,\-–; .]*\S*)$", ref)
     return (m.group(1), m.group(2).replace("-", "–")) if m else (ref or "", "")
 
 
@@ -234,12 +235,33 @@ def katavasia_paras(ctx: dict, ode9: bool) -> list:
     return out
 
 
+GLORY = "Glory to the Father, and to the Son, and to the Holy Spirit."
+BOTH_NOW = "Both now and ever, and to the ages of ages. Amen."
+
+
 def v_matins_doxology(day, f, ctx, **_):
-    return fixed_paras(ctx, "lit/matins/doxology", "Great Doxology")
+    out = fixed_paras(ctx, "lit/matins/doxology", "Great Doxology")
+    if f.get("season") == "ordinary" and f.get("weekday") == "Sunday":  # Violakis / parish booklets: “Today salvation” on every Sunday
+        out += fixed_paras(ctx, "lit/matins/doxology/troparion", "Troparion after the Doxology")
+    return out
 
 
 def v_matins_ps50(day, f, ctx, **_):
-    return fixed_paras(ctx, "lit/matins/ps50", "Psalm 50")
+    out = fixed_paras(ctx, "lit/matins/ps50", "Psalm 50")
+    if f.get("season") != "ordinary":  # the Triodion has its own hymns here (not modelled)
+        return out
+    return (out + [_P("Choir", GLORY, "pdf")] + fixed_paras(ctx, "lit/matins/ps50/apostles", "At the intercession of the Apostles")
+            + [_P("Choir", BOTH_NOW, "pdf")] + fixed_paras(ctx, "lit/matins/ps50/theotokos", "At the intercession of the Theotokos")
+            + fixed_paras(ctx, "lit/matins/ps50/idiomelon", "Jesus, having risen from the grave"))
+
+
+def v_matins_evlogetaria(day, f, ctx, **_):
+    """DCS repeats the verse before every stanza; the last two (Trinity, Theotokos) take Glory / Both now, and Alleluia follows."""
+    out = fixed_paras(ctx, "lit/matins/evlogetaria", "Resurrectional Evlogetaria")
+    if len(out) == 12:
+        out[8], out[10] = _P("Choir", GLORY, "pdf"), _P("Choir", BOTH_NOW, "pdf")
+        out.append(_P("Choir", "Alleluia, Alleluia, Alleluia. Glory to you, O God. (x3) Our God and our Hope, glory to you!", "pdf"))
+    return out
 
 
 def v_matins_exapostilaria(day, f, ctx, **_):
@@ -251,7 +273,7 @@ def v_matins_exapostilaria(day, f, ctx, **_):
 
 MATINS_RESOLVERS = {
     "matins.exapostilaria": v_matins_exapostilaria,
-    "matins.evlogetaria": lambda d, f, ctx, **k: fixed_paras(ctx, "lit/matins/evlogetaria", "Resurrectional Evlogetaria"),
+    "matins.evlogetaria": v_matins_evlogetaria,
     "matins.canon": lambda d, f, ctx, **k: slot_paras(ctx, "matins.canon") + katavasia_paras(ctx, False),  # canon troparia (when the Rules give any), then odes 1-8 of the katavasiae (Typikon schedule)
     "matins.katavasia9": lambda d, f, ctx, **k: katavasia_paras(ctx, True),
     "matins.apolytikia": lambda d, f, ctx, **k: slot_paras(ctx, "matins.apolytikia"),

@@ -21,3 +21,5 @@
 - {id: mat.exap.feast_day, slot: matins.exapostilaria, tier: 1, when: [{pred: feast_not_sunday}],
    fill: {kind: undetermined}, source: typikon, locator: "Ch I s5 XIV p.30 (feast days: not modelled)", status: inferred,
    evidence: "no Rule yet for the exaposteilaria on a weekday feast: a gap, not the ordinary Sunday's"}
+- {id: mat.exap.forefathers, slot: matins.exapostilaria, tier: 1, when: [{pred: sunday}, {pred: named_sunday_is, args: [forefathers]}],
+   fill: {kind: res_forefathers}, source: typikon, locator: "Sunday of the Forefathers p.127 (exaposteilaria: the Resurrection's, the Forefathers', the Theotokos')", status: explicit}
