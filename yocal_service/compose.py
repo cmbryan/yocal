@@ -13,6 +13,8 @@ from . import anca_read, db, music, template, texts
 from yocal_rules import anca as rules_anca, assemble, calfacts, hymns, render
 
 SERVICES = {"vespers": "Great Vespers", "matins": "Matins", "liturgy": "Divine Liturgy", "agape": "Agape Vespers"}
+# hymn meta shown by /api/service (issue #86: tone/melody, the verse a sticheron is sung at)
+HYMN_META = ("at", "verse", "verse_id", "melody", "melody_en", "idiomelon", "automelon", "music_conflicts")
 
 
 # ------------------------------------------------------------------ day texts
@@ -475,7 +477,8 @@ def compose(date: dt.date, service: str = "liturgy", db_path: str | None = None,
         "gospel_designation": f.get("desig_g") or "", "principal": f.get("principal_name") or "", "commemorations": names, "uk_commemorations": f.get("uk_commem") or "",
         "tone": f["tone"], "template_source": tpl["source"], "complete": bool(f["in_slice"]), "incomplete_reasons": f.get("slice_reasons") or [],
         "engine": engine, "sections": sections, "seasonal": seasonal, "translations_pending": pending,
-        "hymns": {s: [{"id": h.id, "label": h.label} for h in hs] for s, hs in hctx["hymns"].items() if hs}, "liturgy_author": f.get("liturgy_author"),
+        "hymns": {s: [{"id": h.id, "label": h.label, **({"tone": h.tone} if h.tone else {}), **{k: h.meta[k] for k in HYMN_META if k in h.meta}}
+                      for h in hs] for s, hs in hctx["hymns"].items() if hs}, "liturgy_author": f.get("liturgy_author"),
         "notes": ([f"Full text for {SERVICES[service]} is not built yet: showing the rules resolution (engine) only."] if not built else []) + ([f"Liturgy of St. {f['liturgy_author']}: the booklet text is St. John Chrysostom's. The priest's prayers differ; the Cherubic Hymn and the rest of the choir text are unchanged (Typikon, general rules IX)."] if f.get("liturgy_author") == "Basil the Great" and service == "liturgy" else []),
         "sources": {"template": "Parish choir booklet (PDF)", "variable_text": "Rules -> hymn ids -> saved texts (parish, else GOA DCS / ANCA wording pending a parish translation)", "music": "ANCA service-text links, GOA Digital Chant Stand"},
     }

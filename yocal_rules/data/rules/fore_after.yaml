@@ -11,8 +11,8 @@
    when: [{pred: sunday_eve}, {pred: season_is, args: [ordinary]}, {pred: no_feast_period_saint},
           {pred: feast_period_in, args: ["afterfeast:theophany", "afterfeast:presentation", "afterfeast:transfiguration", "afterfeast:dormition",
                                          "afterfeast:nativity_theotokos", "afterfeast:elevation", "afterfeast:entrance_theotokos"]}],
-   fill: {res: 6, other: [4], of: [feast]}, source: typikon,
-   locator: "Ch III p.12 (Sunday between a Theotokos feast and its leavetaking: 6R+4); Ch V Sunday-after sections: Theophany p.180, Presentation p.223, Nativity of the Theotokos p.70, Elevation p.79, Entry p.114, Transfiguration p.450, Dormition p.461",
+   fill: {res: 6, other: [4], of: [feast], glory: feast, now: theotokion}, source: typikon,
+   locator: "Ch III p.12 (Sunday between a Theotokos feast and its leavetaking: 6R+4); Entry p.114 (4 'from the service of the day in the Menaion', Glory for the feast, Now for the Resurrection); Ch V Sunday-after sections: Theophany p.180, Presentation p.223, Nativity of the Theotokos p.70, Elevation p.79, Entry p.114, Transfiguration p.450, Dormition p.461",
    status: explicit}
 - {id: fa.ves.lihc.afterfeast_saint, slot: vespers.lihc.stichera, tier: 2,
    when: [{pred: sunday_eve}, {pred: season_is, args: [ordinary]}, {pred: feast_period_saint},

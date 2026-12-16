@@ -121,3 +121,87 @@ def test_crawl_picks_liturgy_variables_pdf():
              "/servicetexts/x%20Variables%20FINAL.rtf"]
     assert crawl._read_link(links) == "/servicetexts/x%20Variables%20FINAL.pdf"
     assert crawl._read_link(["/servicetexts/Nov%2016%202025%20READ.pdf"] + links) == "/servicetexts/Nov%2016%202025%20READ.pdf"
+
+
+# ------------------------------------------------------------------ issue #86: tone / model melody per hymn id (placeholder texts)
+def _kv(key, text):
+    span = f"<span class='kvp' data-key='{key}'>{text}</span>"
+    return f"<tr><td>{span}</td></tr>"
+
+
+DCS_VE = "".join([
+    _kv("titles_en_US_goa|ti.sourceMenaion", "From Menaion"), _kv("miscellanea_en_US_goa|misc.Mode1", "Mode 1."),
+    _kv("he.a.m1_en_US_goa|heAU.OTouParadoxouThavmatos.name", "Placeholder melody."),
+    _kv("he.a.m1_gr_GR_cog|heAU.OTouParadoxouThavmatos.greekname", "Ὢ τοῦ παραδόξου θαύματος."),
+    _kv("liturgical.verses_en_US_goa|psVE.stichologia.v06.text", "verse six"), _kv("me.m11.d21_en_US_goa|meVE.Stichera01.text", "first sticheron"),
+    _kv("titles_en_US_goa|ti.GloryBothNow", "Glory. Both now."), _kv("miscellanea_en_US_goa|misc.Mode8", "Mode pl. 4."),
+    _kv("me.m11.d21_en_US_goa|meVE.SticGlory.text", "the doxastikon")])
+
+
+def test_dcs_ingest_keeps_mode_and_melody(tmp_path):
+    from yocal_service import hymn_meta
+    tx = texts.Texts(str(tmp_path / "sources"))
+    texts.ingest_dcs_page(tx, DCS_VE, "2026-11-20", "GOA DCS 2026-11-20 ve")
+    r = tx.rows["dcs"]["me.m11.d21|meVE.Stichera01.text"]
+    assert (r["mode"], r["melody"], r["melody_en"]) == (1, "Ὢ τοῦ παραδόξου θαύματος", "Placeholder melody")
+    assert tx.rows["dcs"]["me.m11.d21|meVE.SticGlory.text"]["mode"] == 8 and "melody" not in tx.rows["dcs"]["me.m11.d21|meVE.SticGlory.text"]
+    texts.ingest_dcs_page(tx, _kv("me.m11.d21_en_US_goa|meVE.Stichera01.text", "first sticheron"), "2026-11-21", "GOA DCS 2026-11-21 ve")
+    assert tx.rows["dcs"]["me.m11.d21|meVE.Stichera01.text"]["melody"] == "Ὢ τοῦ παραδόξου θαύματος"  # a later page without the lines keeps them
+    d = hymn_meta.build(tx)
+    assert d["hymns"]["men/11-21/lihc1"]["dcs"] == {"tone": 1, "melody": "Ὢ τοῦ παραδόξου θαύματος", "seen": "2026-11-20"}
+    assert d["hymns"]["men/11-21/doxastikonvespers"]["dcs"]["tone"] == 8
+    assert d["melodies"]["Ὢ τοῦ παραδόξου θαύματος"] == {"tone": 1, "en": {"dcs": "Placeholder melody"}}
+
+
+VESP = """
+          “LORD, I HAVE CRIED” IN TONE SEVEN (KAZAN)
+                For the Resurrection from the Octoechos in Tone Seven (STAM)
+Verse 6. A verse.
+Res one.
+
+Verse 5. A verse.
+Res two.
+                For the Martyrs in Tone Four (**Placeholder melody**)
+Verse 4. A verse.
+Saint one.
+
+Verse 3. A verse.
+Saint one.
+
+Verse 2. A verse.
+Saint two.
+                      DOXASTICON FOR THE MARTYRS IN TONE TWO
+Glory to the Father and to the Son and to the Holy Spirit.
+Saint glory.
+      THEOTOKION FROM THE OCTOECHOS IN TONE SEVEN (KAZAN) (STAM)
+Both now and ever, and unto ages of ages. Amen.
+Dogmatikon.
+
+                          GLADSOME LIGHT (CHANT)
+       APOSTICHA FOR THE RESURRECTION IN TONE SEVEN (KAZAN)
+Apos one.
+
+Verse 1. The Lord is king.
+Apos two.
+                     DOXASTICON FOR THE MARTYRS IN TONE TWO
+Glory to the Father and to the Son and to the Holy Spirit.
+Apos glory.
+         THE HYMN OF ST. SIMEON THE GOD-RECEIVER
+"""
+
+
+def test_anca_vespers_ingest_by_heading(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "anca-2026-11-14-VESP.txt").write_text(VESP, encoding="utf-8")
+    tx = texts.Texts(str(tmp_path / "sources"))
+    fv = {**F, "principal_name": "", "menaion_key": "11-15", "mmdd": "11-15"}
+    st = A.ingest_vespers(tx, texts.put, str(cache), lambda d: fv)
+    rows = tx.rows["anca"]
+    assert sorted(rows) == ["men/11-15/doxastikonaposticha", "men/11-15/doxastikonvespers", "men/11-15/lihc1", "men/11-15/lihc2",
+                            "oct/t7/sun/aposticha1", "oct/t7/sun/aposticha2", "oct/t7/sun/lihc1", "oct/t7/sun/lihc2", "oct/t7/sun/theotokionvespers"]
+    assert rows["men/11-15/lihc2"]["text"] == "Saint two."  # the repeat of 'Saint one.' is the same sticheron sung again
+    assert rows["men/11-15/lihc1"]["obs"] == [{"seen": "2026-11-14", "tone": 4, "melody_en": "Placeholder melody"}]
+    assert rows["men/11-15/doxastikonvespers"]["text"] == "Saint glory." and rows["oct/t7/sun/theotokionvespers"]["tone"] == 7
+    assert rows["men/11-15/lihc1"]["origin"] == "ANCA Great Vespers 2026-11-14" and A.origin_file("ANCA Great Vespers 2026-11-14") == "anca-2026-11-14-VESP.txt"
+    assert st["stored"] == 9

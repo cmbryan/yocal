@@ -43,7 +43,7 @@ FIXED = [("PREPARATION OF CHRIST", "12-20"), ("THEOTOKOS' NATIVITY", "09-07"), (
          ("PLACING OF THE BELT", "08-31"), ("PROPHET ELIAS", "07-20"), ("PROPHET ELIJAH", "07-20"), ("ARCHANGEL", "11-08"),
          ("THREE HIERARCHS", "01-30"), ("SYNAXIS OF JOHN THE BAPTIST", "01-07"), ("SYNAXIS OF THE FORERUNNER", "01-07"),
          ("BEHEADING", "08-29"), ("PETER AND PAUL", "06-29"), ("CONSTANTINE AND HELEN", "05-21"), ("HOLY CROSS", "09-14"),
-         ("PRESENTATION", "02-02")]
+         ("PRESENTATION", "02-02"), ("ENTRANCE", "11-21")]  # Vespers headings: 'For the Entrance' (after 'FOREFEAST OF THE ENTRANCE')
 COMMON = {"APOSTLE": "apostle", "APOSTLES": "apostle", "HIERARCH": "hierarch", "HIERARCHS": "hierarch", "MARTYR": "martyr",
           "MARTYRS": "martyr", "THEOTOKOS": "theotokos", "RIGHTEOUS": "righteous"}  # koinonikon "FOR THE APOSTLE": a common hymn
 STOP = set(("SAINT ST ST. SS SS. STS HOLY GREAT GREATMARTYR GREAT-MARTYR MARTYR MARTYRS APOSTLE APOSTLES EVANGELIST FATHER FATHERS AMONG "
@@ -228,4 +228,121 @@ def ingest(tx, put, cache: str, facts_for) -> Counter:
             put(tx, "anca", hid, text, f"ANCA Liturgy Variables {day}", day, label=re.sub(r"\s+", " ", b["heading"]).strip(),
                 tone=_tone(_norm(b["heading"])))
             st["stored"] += 1
+    return st
+
+
+# ------------------------------------------------------------------ Vespers stichera (issue #86): VESP files and the Vespers part of Abbr
+ORIGIN_FILE = {"ANCA Liturgy Variables": "READ", "ANCA Great Vespers": "VESP", "ANCA Abbr. Rubrics": "Abbr"}
+VE_KIND = {("lihc", "stichera"): "lihc", ("lihc", "doxastikon"): "doxastikonvespers", ("lihc", "theotokion"): "theotokionvespers",
+           ("aposticha", "aposticha"): "aposticha", ("aposticha", "stichera"): "aposticha",
+           ("aposticha", "doxastikon"): "doxastikonaposticha", ("aposticha", "theotokion"): "theotokionaposticha"}
+CLASS_OWNER = re.compile(r"^(THE )?(HOLY )?(SAINTS?|MARTYRS?|GREAT-?MARTYRS?|HIERARCHS?|APOSTLES?|PROPHETS?|VENERABLE|RIGHTEOUS|"
+                         r"UNMERCENARIES|CONFESSORS?|HIEROMARTYRS?|ARCHANGELS?|ANGELS)$")
+
+
+def origin_file(origin: str) -> str | None:
+    """Row origin 'ANCA Great Vespers 2026-11-20' -> its cache file name 'anca-2026-11-20-VESP.txt' (None if not an ANCA file)."""
+    for pre, kind in ORIGIN_FILE.items():
+        m = re.fullmatch(re.escape(pre) + r" (\d{4}-\d\d-\d\d)", origin or "")
+        if m:
+            return f"anca-{m.group(1)}-{kind}.txt"
+    return None
+
+
+def vespers_base(g: dict, facts_fn) -> tuple:
+    """ANCA Vespers heading group -> (id base, None) or (None, reason). The heading names the owner: the Resurrection (Octoechos,
+    by the heading's tone), a feast or saint (owner_base), 'the After-feast' (the day's Menaion, as hymns.stichera_base), or a class
+    of saints ('the Martyrs', 'the Saints': the commemoration of the day, the only one ANCA heads that way)."""
+    owner = g["owner"].replace("’", "'")
+    if owner in ("RESURRECTION", "THE RESURRECTION") or (g["kind"] == "theotokion" and owner in ("", "RESURRECTION")):
+        return (f"oct/t{g['tone']}/sun", None) if g["tone"] else (None, "resurrection: no tone")
+    if not owner:
+        return None, "no owner"
+    if re.search(r"AFTER-?FEAST|FORE-?FEAST|LEAVE-?TAKING", owner) or CLASS_OWNER.match(owner):
+        f = facts_fn()
+        if f is None:
+            return None, "saint: date not in the calendar DB"
+        from yocal_rules.hymns import day_feast, saint_base
+        if f.get("major_feast") and not CLASS_OWNER.match(owner):
+            return day_feast(f), None
+        return saint_base(f), None
+    base, why = owner_base(owner, facts_fn)
+    if base and base.startswith("mov/"):
+        return None, "movable: Triodion/Pentecostarion stichera not numbered yet"
+    f = facts_fn() if base else None
+    if f and f.get("feast_period") and not f.get("major_feast"):
+        from yocal_rules.hymns import day_feast
+        if base == day_feast(f):  # 'Doxasticon for the Entrance' on 2026-11-21: Nov 22's own Glory 'of the feast', not the eve's
+            return None, "feast named in its fore/after-feast period: the feast's own hymn or the day's"
+    return base, why
+
+
+def _same(a: str, b: str) -> bool:
+    return a == b or a.endswith("(repeat above)") or re.sub(r"\W", "", a)[:60] == re.sub(r"\W", "", b)[:60]
+
+
+def vespers_hymns(txt: str, facts_fn) -> tuple:
+    """One ANCA Vespers text -> ([(hymn id, text, tone, melody_en, heading)], Counter of skips). Stichera are numbered in print
+    order per owner (a repeat of the previous text is the same sticheron sung again); doxastika/theotokia are one hymn each."""
+    from yocal_rules import melody
+    out, st, count, last, owners = [], Counter(), {}, {}, {}
+    for g in melody.anca_groups(txt):
+        kind = VE_KIND.get((g["section"], g["kind"]))
+        if not kind or not g["hymns"]:
+            continue
+        base, why = vespers_base(g, facts_fn)
+        if not base:
+            st[f"skip: {why}"] += 1
+            continue
+        who = re.sub(r"^THE ", "", g["owner"])
+        if owners.setdefault((base, kind), who) != who:  # two owners of one id base (Jan 1: Circumcision, St Basil): numbering unknown
+            st["skip: second owner of one id base"] += 1
+            continue
+        if kind in ("lihc", "aposticha"):
+            for h in g["hymns"]:
+                prev = last.get((base, kind))
+                if prev is not None and _same(h["text"], prev):
+                    continue
+                count[(base, kind)] = count.get((base, kind), 0) + 1
+                last[(base, kind)] = h["text"]
+                out.append((f"{base}/{kind}{count[(base, kind)]}", h["text"], g["tone"], g["melody_en"], g["heading"]))
+        else:
+            out.append((f"{base}/{kind}", "\n\n".join(h["text"] for h in g["hymns"]), g["tone"], g["melody_en"], g["heading"]))
+    return out, st
+
+
+def ingest_vespers(tx, put, cache: str, facts_for) -> Counter:
+    """Every cached Vespers file (VESP; the Vespers part of Abbr, keyed by the Sunday) -> tx (source 'anca', key = hymn id).
+    Each row keeps every file's tone/melody heading (`obs`: [{seen, tone, melody_en}]) so a disagreement between files stays visible."""
+    from yocal_rules.anca import split_abbr
+    st, rows = Counter(), {}
+    files = [(fn, "VESP") for fn in glob.glob(os.path.join(cache, "anca-*-VESP.txt"))] + \
+            [(fn, "Abbr") for fn in glob.glob(os.path.join(cache, "anca-*-Abbr.txt"))]
+    for fn, kind in sorted(files):
+        txt = open(fn, encoding="utf-8").read()
+        m = re.search(r"anca-(\d{4}-\d\d-\d\d)-", fn)
+        if not txt or not m:
+            continue
+        d = dt.date.fromisoformat(m.group(1))
+        sunday = d + dt.timedelta(days=1) if kind == "VESP" else d  # the liturgical day the Vespers belong to
+        eve = (sunday - dt.timedelta(days=1)).isoformat()
+        if kind == "Abbr":
+            txt = split_abbr(txt)[0]
+        st[f"files {kind}"] += 1
+        cache_f = {}
+        facts_fn = lambda: cache_f.setdefault("f", facts_for(sunday))
+        hs, skips = vespers_hymns(txt, facts_fn)
+        st.update(skips)
+        origin = f"{'ANCA Great Vespers' if kind == 'VESP' else 'ANCA Abbr. Rubrics'} {m.group(1)}"
+        for hid, text, tone, mel, head in hs:
+            r = rows.setdefault(hid, {"obs": []})
+            o = {"seen": eve, "tone": tone, "melody_en": mel}
+            if {k: v for k, v in o.items() if v} not in [{k: v for k, v in x.items() if v} for x in r["obs"]]:
+                r["obs"].append(o)
+            if eve >= r.get("seen", ""):
+                r.update(text=text, origin=origin, seen=eve, label=head)
+    for hid, r in rows.items():
+        obs = sorted(({k: v for k, v in o.items() if v} for o in r["obs"]), key=lambda o: o["seen"])
+        put(tx, "anca", hid, r["text"], r["origin"], r["seen"], label=r["label"], tone=obs[-1].get("tone"), obs=obs)
+        st["stored"] += 1
     return st

@@ -1,0 +1,24 @@
+# Tone and model melody per hymn id as the parish booklets print them (issue #86). Hand-entered from score headings
+# ("Mode 1. Pa=D. What a paradoxal.") and prose headings ("Aposticha ... (Tone 5)"); titles only, no hymn text.
+# Highest precedence (parish > DCS > ANCA, yocal_rules/melody.py). `melody` = the Greek incipit of the melody the score heading
+# names (the booklet scores are the GOA/Dedes settings the DCS prints; the Greek is the DCS's for the same hymn id).
+# Booklet B1 = "Great Vespers with Lity & Artoklasia, Entrance of the Theotokos" (2026-11-20), local only; p. = PDF page.
+
+melodies:  # parish English names of model melodies (score headings)
+  Ὢ τοῦ παραδόξου θαύματος: {en: What a paradoxal}
+  Ὡς γενναῖον ἐν Μάρτυσι: {en: To a brave one}
+  Χαίροις ἀσκητικῶν: {en: Rejoice}
+
+hymns:
+  men/11-21/lihc1: {tone: 1, melody: Ὢ τοῦ παραδόξου θαύματος, melody_en: What a paradoxal, locator: "B1 p.22 (Sticheron 1)"}
+  men/11-21/lihc2: {tone: 1, melody: Ὢ τοῦ παραδόξου θαύματος, melody_en: What a paradoxal, locator: "B1 p.24 (Sticheron 2)"}
+  men/11-21/lihc3: {tone: 1, melody: Ὢ τοῦ παραδόξου θαύματος, melody_en: What a paradoxal, locator: "B1 p.26 (Sticheron 3)"}
+  men/11-21/lihc4: {tone: 4, melody: Ὡς γενναῖον ἐν Μάρτυσι, melody_en: To a brave one, locator: "B1 p.28 (Sticheron 4)"}
+  men/11-21/lihc5: {tone: 4, melody: Ὡς γενναῖον ἐν Μάρτυσι, melody_en: To a brave one, locator: "B1 p.29 (Sticheron 5)"}
+  men/11-21/lihc6: {tone: 4, melody: Ὡς γενναῖον ἐν Μάρτυσι, melody_en: To a brave one, locator: "B1 p.30 (Sticheron 6)"}
+  men/11-21/doxastikonvespers: {tone: 8, locator: "B1 p.31 (Glory. Both now. Mode pl. 4)"}
+  men/11-21/aposticha1: {tone: 5, melody: Χαίροις ἀσκητικῶν, melody_en: Rejoice, locator: "B1 p.55 (Aposticha ... Tone 5), p.56 score"}
+  men/11-21/aposticha2: {tone: 5, melody: Χαίροις ἀσκητικῶν, melody_en: Rejoice, locator: "B1 p.58 score"}
+  men/11-21/aposticha3: {tone: 5, melody: Χαίροις ἀσκητικῶν, melody_en: Rejoice, locator: "B1 p.60 score"}
+  men/11-21/doxastikonaposticha: {tone: 6, locator: "B1 p.55 (Doxastikon, Tone 6), p.62 score (Mode pl. 2)"}
+  men/11-21/apolytikion: {tone: 4, locator: "B1 p.65 (Apolytikion of the Feast, Tone 4), p.66 score"}

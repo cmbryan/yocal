@@ -18,7 +18,7 @@
 # Vespers (Triodion stichera, Great Prokeimenon, Lenten ending) for the forefeast eve; ANCA is followed, Typikon reading logged as conflict.
 - {id: mf.ves.ann.lihc, slot: vespers.lihc.stichera, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [annunciation]}],
-   fill: {res: 0, other: [6], parts: ["6 stichera of the Annunciation (no resurrectional stichera) — Menaion 03-25", "Glory, Now: doxastikon of the Annunciation"]},
+   fill: {res: 0, other: [6], of: [feast], glory: feast, parts: ["6 stichera of the Annunciation (no resurrectional stichera) — Menaion 03-25", "Glory, Now: doxastikon of the Annunciation"]},
    source: anca, locator: "inferred: Typikon Ch V Mar 25 p.283-286, p.294-295 defers the eve to the Menaion",
    status: inferred, evidence: "ANCA Great Vespers of March 24 (2019, Sunday eve) and of March 25 (2026, Tuesday eve; Readers Vespers 2020, Tuesday eve): 6 hymn-bearing verses, all for the feast, doxastikon of the feast",
    conflict: {with: ["Typikon Ch V Mar 25 Lenten table p.283 (Mon wk4: 'Sunday evening ... the service in the Menaion'), p.284 (feast headed 'Tuesday', Vespers Monday evening: 10 stichera = 7 Triodion + 3 forefeast, Great Prokeimenon, Triodion aposticha, Lenten ending), p.286 (Wed/Thu wk4/6: eve per the Menaion), p.294-295 (Mon wk5/6, Wed wk5: eve per the Menaion)"], status: open,
@@ -50,7 +50,7 @@
    conflict: {with: [mf.ves.litia], status: open, note: "see mf.ves.litia (Typikon places the Litia in the Midnight Service). Project default: follow ANCA."}}
 - {id: mf.ves.ann.aposticha, slot: vespers.aposticha, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [annunciation]}],
-   fill: {owner: feast, parts: ["Aposticha of the Annunciation with their verses; Glory, Now: of the Annunciation — Menaion 03-25"]},
+   fill: {owner: feast, count: 3, glory: feast, parts: ["Aposticha of the Annunciation with their verses; Glory, Now: of the Annunciation — Menaion 03-25"]},
    source: anca, locator: "inferred: Typikon Ch V Mar 25 p.283-286, p.294-295 defers the eve to the Menaion (Triodion aposticha only at the forefeast eve, p.284-285)",
    status: inferred, evidence: "ANCA Great Vespers of March 24 (2019) and March 25 (2026): 'Aposticha for the Annunciation in Tone Four', Glory/Now doxastikon of the Annunciation"}
 - {id: mf.ves.ann.apolytikia, slot: vespers.apolytikia, tier: -10,
@@ -61,11 +61,11 @@
 
 - {id: mf.ves.lihc.6, slot: vespers.lihc.stichera, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [nativity_theotokos, dormition]}],
-   fill: {res: 0, other: [6], parts: ["6 stichera of the feast (no resurrectional stichera) — Menaion {mmdd}", "Glory, Now: doxastikon of the feast"]},
+   fill: {res: 0, other: [6], of: [feast], glory: feast, parts: ["6 stichera of the feast (no resurrectional stichera) — Menaion {mmdd}", "Glory, Now: doxastikon of the feast"]},
    source: typikon, locator: "Sep 8 weekday p.64-65 (6 stichera, Glory/Now feast); Aug 15 weekday p.455 (prosomia each twice = 6)", status: explicit}
 - {id: mf.ves.lihc.6.menaion, slot: vespers.lihc.stichera, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [transfiguration, elevation, presentation, entrance]}],
-   fill: {res: 0, other: [6], parts: ["6 stichera of the feast (no resurrectional stichera) — Menaion {mmdd}", "Glory, Now: doxastikon of the feast"]},
+   fill: {res: 0, other: [6], of: [feast], glory: feast, parts: ["6 stichera of the feast (no resurrectional stichera) — Menaion {mmdd}", "Glory, Now: doxastikon of the feast"]},
    source: anca, locator: "inferred: Typikon defers weekday Vespers to the Menaion (p.111 Nov 21, p.218 Feb 2, p.449 Aug 6; Sep 14 order p.75 gives 3 stichera each twice = 6)",
    status: inferred, evidence: "ANCA festal Vespers 2025-26 (Aug 5, Sep 13, Feb 1, Nov 20, Mar 24): 6 hymn-bearing verses, all for the feast"}
 - {id: mf.ves.lihc.circumcision, slot: vespers.lihc.stichera, tier: -10,
@@ -136,7 +136,7 @@
               note: "Accepted, class-scoped (same class as #39's evlogetaria): explained, non-blocking. Typikon (Constantinopolitan order) places the Litia of the feast in the Midnight Service; Ch I p.14 describes the Artoklasia after the prayer at the bowing of heads at Vespers. ANCA prints it at Great Vespers as a parish option. Project default: follow ANCA. Vigil list Ch IV p.54 includes all these feasts except Jan 1."}}
 - {id: mf.ves.aposticha.feast, slot: vespers.aposticha, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [transfiguration, elevation, presentation, entrance, nativity_theotokos, dormition]}],
-   fill: {owner: feast, parts: ["Aposticha of the feast with their verses; Glory, Now: of the feast — Menaion {mmdd}"]},
+   fill: {owner: feast, count: 3, glory: feast, parts: ["Aposticha of the feast with their verses; Glory, Now: of the feast — Menaion {mmdd}"]},
    source: typikon, locator: "Sep 8 p.65 (3 idiomela, Glory/Now feast); Sep 14 p.75; Aug 15 p.455", status: explicit}
 - {id: mf.ves.aposticha.circumcision, slot: vespers.aposticha, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [circumcision]}],
@@ -145,7 +145,7 @@
    status: inferred, evidence: "ANCA Great Vespers of Jan 01 (2025-12-31): aposticha of St Basil, doxastika St Basil then Circumcision"}
 - {id: mf.ves.apolytikia.feast, slot: vespers.apolytikia, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [transfiguration, elevation, presentation, entrance, nativity_theotokos, dormition]}],
-   fill: {res_tone: null, saint: true, parts: ["Apolytikion of the feast (thrice) — Menaion {mmdd}"]},
+   fill: {res_tone: null, saint: true, parts: ["Apolytikion of the feast (thrice) — Menaion {mmdd}"], hymns: [{id: "men/{mmdd}/apolytikion", label: "Apolytikion of the feast (thrice)", kind: apolytikion}]},
    source: typikon, locator: "Sep 8 p.65, Sep 14 p.75, Aug 6 p.449, Aug 15 p.455 (troparion of the feast thrice)", status: explicit}
 - {id: mf.ves.apolytikia.circumcision, slot: vespers.apolytikia, tier: -10,
    when: [{pred: feast_on_weekday}, {pred: major_feast_is, args: [circumcision]}],

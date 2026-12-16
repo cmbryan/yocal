@@ -108,6 +108,35 @@ def hymn_ids(ks) -> dict:
     return {s: v for s, v in out.items() if v}
 
 
+VE_SLOT = {"lihc": "vespers.lihc.stichera", "doxastikonvespers": "vespers.lihc.stichera", "theotokionvespers": "vespers.lihc.stichera",
+           "aposticha": "vespers.aposticha", "doxastikonaposticha": "vespers.aposticha", "theotokionaposticha": "vespers.aposticha"}
+
+
+def vespers_hymns(html: str) -> dict:
+    """Vespers page -> {slot: {hymns: [ids in order, repeats kept], music: {id: (mode, melody Greek | None)}}} (issue #86):
+    the stichera ids the page prints (hymns.id_from_dcs) and the mode / model melody it prints before each group."""
+    from .hymns import id_from_dcs
+    from .melody import dcs_context
+    rows = []
+    for k, text in KV.findall(html):
+        if not text.strip() or "|" not in k:
+            continue
+        topic, field = k.split("|", 1)
+        topic = re.sub(r"_[a-z]{2}_[A-Z]{2}_\w+$", "", topic)
+        rows.append({"kind": "designation", "text": text.strip()} if field.endswith(".title") else
+                    {"kind": "text", "topic": topic, "field": field, "text": text.strip()})
+    out = {}
+    for r, c in dcs_context(rows):
+        hid = id_from_dcs(r["topic"], r["field"])
+        kind = re.sub(r"\d+$", "", (hid or "/").rsplit("/", 1)[1])
+        slot = VE_SLOT.get(kind)
+        if slot:
+            e = out.setdefault(slot, {"hymns": [], "music": {}})
+            e["hymns"].append(hid)
+            e["music"][hid] = (c.get("mode"), c.get("melody"))
+    return out
+
+
 def _festal_vespers(ks) -> dict:
     """Weekday/festal Vespers with no Octoechos stichera: the Menaion's own stichera, aposticha, readings (me.mMM.dDD / le.pr.me.rN keys)."""
     k = {}
@@ -162,6 +191,8 @@ def parse(service: str, pages: dict):
             k["vespers.prokeimenon"] = dict(kind="lord_is_king")
         if not res:
             k.update(_festal_vespers(ks))
+        for slot, v in vespers_hymns(pages["ve"]).items():  # which stichera the page prints, with their mode/melody (issue #86)
+            k.setdefault(slot, {}).update(v)
     elif service == "matins":
         ks = keys(pages["ma"])
         m = _first(ks, r"oc\.m(\d)\.d1", r"ocMA\.Kathisma\d+")

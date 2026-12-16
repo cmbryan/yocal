@@ -33,3 +33,8 @@
   theirs: {tone: 4}
   class: anca_internal_inconsistency
   reason: "ANCA Abbr rubric says Octoechos Tone 4, but the printed heading is 'SIXTH TONE RESURRECTIONAL KATHISMATA' and the week's tone is 6. ANCA typo"
+- slot: vespers.lihc.stichera
+  source: dcs
+  scope: {feast_period: ["afterfeast:entrance_theotokos", "afterfeast:theophany", "forefeast:theophany"]}
+  class: dcs_period_stichera_from_feast_day
+  reason: "Issue #86 (hymn ids): in a fore/after-feast period the Rules take the stichera 'from the service of the day in the Menaion' (Typikon p.114, Sunday after the Entry; hymns.stichera_base), as ANCA 2026-11-21 prints them (Nov 22's afterfeast stichera). DCS prints the feast's / first forefeast day's own stichera keys instead (me.m11.d21 on 2026-11-21, me.m01.d06 on 2027-01-09, me.m01.d02 on 2027-01-02) and on 2027-01-09 keys the Glory under the Lity (meVE.LityGlory). Non-blocking"

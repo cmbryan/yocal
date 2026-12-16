@@ -26,6 +26,7 @@ class Cmp:
     details: list = field(default_factory=list)
     cls: str = ""  # '', unexplained, unreviewed, or Divergence-log class
     entry: dict | None = None
+    music: list = field(default_factory=list)  # tone / model-melody differences (issue #86): non-blocking notes
 
     @property
     def blocking(self):
@@ -72,8 +73,65 @@ def _find_entry(log, slot, source, facts, service, ours, theirs):
     return None
 
 
+def _runs(hs: list) -> list:
+    """Our hymns -> groups as a source heads them: consecutive stichera of one book base with one tone and melody, then each
+    Glory / Now hymn: [(at, tone, melody, [ids])]."""
+    out = []
+    for h in hs:
+        at = h.meta.get("at", "sticheron")
+        k = (at, h.id.rsplit("/", 1)[0], h.tone, h.meta.get("melody"))
+        if at == "sticheron" and out and out[-1][0] == k:
+            out[-1][1].append(h.id)
+        else:
+            out.append((k, [h.id]))
+    return [(k[0], k[2], k[3], ids) for k, ids in out]
+
+
+def music_diffs(ours: list, kv: dict, source: str) -> list:
+    """Tone / model melody of our hymns vs the key's (non-blocking). DCS: per hymn id it prints ({id: (mode, melody)}).
+    ANCA: per heading group in print order ([{kind, tone, melody_en}]), stichera groups against our runs, then Glory/Now."""
+    from . import melody
+    out = []
+    if source == "dcs":
+        for h in {h.id: h for h in ours}.values():
+            t, g = (kv.get("music") or {}).get(h.id, (None, None))
+            if t and h.tone and t != h.tone:
+                out.append(f"{h.id}: tone ours {h.tone} / DCS {t}")
+            if g != h.meta.get("melody") and (g or t):
+                out.append(f"{h.id}: melody ours {h.meta.get('melody') or 'idiomelon'} / DCS {g or 'idiomelon'}")
+        return out
+    groups = kv.get("music") or []
+    by_id = {h.id: h for h in ours}
+    mine = _runs(ours)
+    pairs = list(zip([r for r in mine if r[0] == "sticheron"], [g for g in groups if g["kind"] in ("stichera", "aposticha")])) + \
+        list(zip([r for r in mine if r[0] != "sticheron"], [g for g in groups if g["kind"] in ("doxastikon", "theotokion")]))
+    for (at, tone, mel, ids), g in pairs:
+        h = by_id[ids[0]]
+        what = ids[0] if len(ids) == 1 else f"{ids[0]}..{ids[-1].rsplit('/', 1)[1]}"
+        if g["tone"] and tone and g["tone"] != tone:
+            out.append(f"{what}: tone ours {tone} / ANCA {g['tone']} ({g['heading']})")
+        if not g["melody_en"]:
+            continue  # ANCA often omits the melody line: no evidence either way
+        ours_names = [melody._norm(n) for src in melody.PRECEDENCE for n in melody._names(melody.table()["melodies"].get(mel) or {}, src)] \
+            + [melody._norm(h.meta.get("melody_en") or "")]
+        if melody.AUTOMELON.search(g["melody_en"]):
+            if not h.meta.get("automelon"):
+                out.append(f"{what}: ours {mel or h.meta.get('melody_en') or 'no melody'} / ANCA automelon")
+        elif melody._norm(g["melody_en"]) not in ours_names:
+            out.append(f"{what}: melody ours {mel or h.meta.get('melody_en') or ('idiomelon' if h.meta.get('idiomelon') else 'unknown')} / ANCA '{g['melody_en']}'")
+    return out
+
+
 def compare(res, key: dict | None, source: str, facts, service, log):
-    """res: rules.Resolution; key: slot->attrs dict for the date ({} or None => no key)."""
+    """res: rules.Resolution; key: slot->attrs dict for the date ({} or None => no key). Adds `music` notes (non-blocking)."""
+    c = _compare(res, key, source, facts, service, log)
+    kv = (key or {}).get(res.slot) or {}
+    if kv.get("music") and res.status != "missing":
+        c.music = music_diffs(hymns.for_slot(res.slot, res, facts) or [], kv, source)
+    return c
+
+
+def _compare(res, key: dict | None, source: str, facts, service, log):
     if not key:
         return Cmp(source, "no_key")
     kv = key.get(res.slot)

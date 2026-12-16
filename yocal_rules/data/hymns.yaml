@@ -18,6 +18,14 @@
 #   oct/t{N}/sun/stichera      Sunday resurrectional stichera at Lord I have cried
 #   hor/<...>                  Horologion (ordinary kontakion of the Theotokos)
 #   named/<named_sunday>/<kind> a named Sunday's own hymn (Forefathers, Sunday before the Nativity, ...)
+#   Vespers stichera, one id per hymn (issue #86; tone/melody per id: yocal_rules/melody.py, hymn_meta*.yaml):
+#   <base>/lihc{k}             k-th sticheron at Lord I have cried (DCS me.mMM.dDD|meVE.Stichera{kk}; base men/MM-DD or named/<slug>)
+#   <base>/aposticha{k}        k-th apostichon (meVE.Aposticha{k}); <base>/aposverse{n}: n-th verse of its own aposticha
+#   <base>/doxastikonvespers   Glory at Lord I have cried (meVE.SticGlory); doxastikonaposticha (meVE.AposGlory), doxastikonapostichanow
+#                                = the base's own Now at the aposticha (meVE.AposBoth); Lity: doxastikonlity / doxastikonlitynow (#88)
+#   oct/t{N}/sun/lihc{k}       Saturday Great Vespers of tone N: resurrectional (1-3) and anatolian (4-7) stichera (oc.mN.d1|ocVE.Stichera{k})
+#   oct/t{N}/sun/aposticha{k}  its aposticha 1-4; oct/t{N}/sun/theotokionvespers (dogmatikon), theotokionaposticha
+#   lit/vespers/stichologia{n} verse n of Lord I have cried (counted down, 10..1); lit/vespers/aposverse/saturday{n}: Saturday aposticha verse
 #
 # DCS (AGES) text keys `topic|field` holding a hymn: derived by pattern in hymns.dcs_keys(); `dcs:` below overrides
 # (a list = the hymn's parts in order, e.g. refrain then verse; a nested list = one paragraph split over several keys).

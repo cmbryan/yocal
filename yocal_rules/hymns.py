@@ -306,22 +306,177 @@ def hypakoe(f: dict) -> list | None:
     return [Hymn(f"oct/t{int(t)}/sun/hypakoe", f"Hypakoë (Tone {int(t)})", int(t), "hypakoe")] if t else None
 
 
+# ---- Vespers stichera (issue #86): Lord I have cried and the Aposticha, each sticheron by id, with the verse it is sung at.
+# Rules give the counts (`res`, `other`) and owners (`of`, `glory`, `now`); the Menaion's own number of stichera for a base
+# (book data, melody.table) decides only which are repeated to make up a count (`spread`).
+_OWNER_LABEL = {"feast": "the feast", "forefeast": "the forefeast", "saint": "the saint", "sunday": "the Sunday"}
+SLOT_NAME = {"lihc": "vespers", "aposticha": "aposticha"}  # `<base>/doxastikon<slot>` grammar (hymns.yaml; #88: doxastikonlity)
+
+
+def stichera_base(owner: str, f: dict, glory: bool = False) -> str | None:
+    """Owner of a group of stichera -> id base. In a fore/after-feast period the stichera are those 'from the service of the day
+    in the Menaion' (Typikon p.114, Sunday after the Entry), its Glory the feast's own doxastikon; on the feast itself, the feast's."""
+    if owner in ("feast", "forefeast"):
+        if f.get("major_feast") or glory:
+            return (forefeast_base(f) if owner == "forefeast" else None) or day_feast(f)
+        return saint_base(f) if f.get("feast_period") else day_feast(f)
+    if owner == "saint":
+        return saint_base(f)
+    if owner == "sunday":
+        ns = named(f)
+        return f"named/{ns}" if ns else None
+    return owner if re.match(r"(men|mov|named)/", owner or "") else None
+
+
+def spread(n: int, have: int | None, extra: int = 0) -> list:
+    """Sing n stichera from a set of `have` (1-based indices in singing order). Unknown set size: 1..n. Too few: repeat from the
+    first, each as evenly as possible (Typikon: 3 each twice = 6, Sep 14 p.75; 3 repeated to 4, Jan 2-4 p.167; DCS 2026-12-05
+    sings 6 of St Nicholas's 4 as 1,1,2,2,3,4). `extra` = 'additional' stichera the Menaion adds after its set: used only when
+    the count asks for all of them (the feast itself, DCS 2026-11-20)."""
+    if not have or n == have + extra:
+        return list(range(1, n + 1))
+    if n <= have:
+        return list(range(1, n + 1))
+    q, r = divmod(n, have)
+    return [k for k in range(1, have + 1) for _ in range(q + (1 if k <= r else 0))]
+
+
+def _set_size(base: str, kind: str):
+    """(main, additional) stichera the book has under base/kind{k} (melody.table, from DCS pages); (None, 0) if unknown."""
+    from . import melody
+    hy = melody.table()["hymns"]
+    ks = []
+    k = 1
+    while f"{base}/{kind}{k}" in hy:
+        ks.append(hy[f"{base}/{kind}{k}"])
+        k += 1
+    if not ks:
+        return None, 0
+    extra = sum(1 for e in ks if str((e.get("dcs") or {}).get("group", "")).startswith("Additional"))
+    return len(ks) - extra, extra
+
+
+def _verse_hymn(hid, label, tone, kind, at, verse=None, verse_id=None) -> Hymn:
+    return Hymn(hid, label, tone, kind, {"at": at, **({"verse": verse} if verse is not None else {}), **({"verse_id": verse_id} if verse_id else {})})
+
+
+def _glory_now(fill: dict, f: dict, slot_kind: str, t, res: int, of: list) -> list:
+    """Glory / Now hymns: `glory`, `now` owner keywords; 'theotokion' = the Octoechos theotokion of the week's tone (the dogmatikon
+    at Lord I have cried). Defaults (Typikon Ch III p.48-49): one saint with stichera -> Glory saint (if it has one) or Glory, Now the
+    dogmatikon; Now after resurrectional stichera = the dogmatikon. Unknown -> [] (not guessed)."""
+    glory, now = fill.get("glory"), fill.get("now")
+    if glory is None and slot_kind == "lihc" and res and of == ["saint"] and f.get("saint_has_glory") is not None:
+        glory = "saint" if f["saint_has_glory"] else "theotokion"
+    if glory is None:
+        return []
+    if now is None:
+        now = "theotokion" if res and slot_kind == "lihc" else glory
+
+    def one(owner):
+        if owner == "theotokion":
+            return (f"oct/t{t}/sun/theotokion{SLOT_NAME[slot_kind]}", f"Theotokion{' (dogmatikon)' if slot_kind == 'lihc' else ''} of the tone", "theotokion") if t else None
+        base = stichera_base(owner, f, glory=True)
+        return (f"{base}/doxastikon{SLOT_NAME[slot_kind]}", f"Doxastikon of {_OWNER_LABEL.get(owner, owner)}", "doxastikon") if base else None
+    if glory == now:
+        g = one(glory)
+        return [_verse_hymn(g[0], "Glory, Now: " + g[1], None, g[2], "glory_now")] if g else []
+    g, n = one(glory), one(now)
+    return ([_verse_hymn(g[0], "Glory: " + g[1], None, g[2], "glory")] if g else []) + ([_verse_hymn(n[0], "Now: " + n[1], None, n[2], "now")] if n else [])
+
+
+def lihc_stichera(fill: dict, f: dict) -> list | None:
+    """Lord I have cried: resurrectional stichera (Octoechos, tone of the week) then each group of `other` (owners `of`), each at
+    its verse (the count runs down to verse 1), then Glory / Now. None for proper-day Rules still written as free-text `parts`."""
+    if fill.get("parts") and not (fill.get("of") or fill.get("glory")):
+        return None
+    res, other = int(fill.get("res") or 0), [int(n) for n in fill.get("other") or []]
+    t = f.get("tone")
+    if (res and not t) or not (res or other):
+        return None
+    of = list(fill.get("of") or (["saint"] * len(other) if res else ["feast"] * len(other)))
+    seq = [(f"oct/t{t}/sun/lihc{k}", f"Resurrectional sticheron {k} (Tone {t})", t) for k in spread(res, 7)]  # Octoechos: 3 + 4 anatolian
+    used: dict = {}
+    for n, o in zip(other, of):
+        base = stichera_base(o, f)
+        if not base:
+            return None
+        start = used.get(base, 0)
+        have, extra = _set_size(base, "lihc") if not start else (None, 0)  # a second group of one base: the stichera after the first's
+        idx = spread(n, have, extra)
+        seq += [(f"{base}/lihc{start + k}", f"Sticheron {start + k} of {_OWNER_LABEL.get(o, o)}", None) for k in idx]
+        used[base] = start + max(idx)
+    total = len(seq)
+    out = [_verse_hymn(h, lab, tone, "sticheron", "sticheron", total - i, f"lit/vespers/stichologia{total - i}")
+           for i, (h, lab, tone) in enumerate(seq)]
+    return out + _glory_now(fill, f, "lihc", t, res, of)
+
+
+def aposticha(fill: dict, f: dict) -> list | None:
+    """Aposticha: the stichera of `owner` (feast: the Menaion's, 3 by default `count`; resurrection: the Octoechos's 4) with their
+    verses (the first has none), then Glory / Now (`glory`, `now`). None for Rules still written as free-text `parts` only."""
+    owner = fill.get("owner")
+    if fill.get("parts") and not fill.get("glory"):
+        return None
+    t = f.get("tone")
+    if owner == "resurrection":
+        if not t:
+            return None
+        n = int(fill.get("count") or 4)
+        out = [_verse_hymn(f"oct/t{t}/sun/aposticha{k}", f"Resurrectional apostichon {k} (Tone {t})", t, "apostichon", "sticheron",
+                           k - 1, f"lit/vespers/aposverse/saturday{k - 1}" if k > 1 else None) for k in range(1, n + 1)]
+    elif owner in ("feast", "saint"):
+        base = stichera_base(owner, f)
+        if not base:
+            return None
+        n = int(fill.get("count") or 3)
+        out = [_verse_hymn(f"{base}/aposticha{k}", f"Apostichon {k} of {_OWNER_LABEL[owner]}", None, "apostichon", "sticheron",
+                           k - 1, f"{base}/aposverse{k - 1}" if k > 1 else None) for k in range(1, n + 1)]
+    else:
+        return None
+    return out + _glory_now(fill, f, "aposticha", t, 0, [owner])
+
+
 SLOTS = {"matins.hypakoe": lambda fill, f: hypakoe({**f, "tone": fill.get("tone") or f.get("tone")}), "liturgy.apolytikia": apolytikia, "liturgy.kontakion": kontakion, "liturgy.prokeimenon": prokeimenon,
          "liturgy.antiphons": antiphons, "liturgy.eisodikon": eisodikon, "liturgy.trisagion": trisagion, "liturgy.megalynarion": megalynarion,
          "liturgy.alleluia": alleluia, "liturgy.communion": communion,
          "matins.apolytikia": apolytikia, "matins.prokeimenon": matins_prokeimenon, "matins.kontakion": matins_kontakion,
-         "matins.praises": matins_praises, "matins.canon": matins_canon}
+         "matins.praises": matins_praises, "matins.canon": matins_canon,
+         "vespers.lihc.stichera": lihc_stichera, "vespers.aposticha": aposticha, "vespers.apolytikia": apolytikia}
+
+
+def with_music(h: Hymn) -> Hymn:
+    """The hymn with its tone/melody from melody.info (any id): tone filled when the Rule left it open; meta gets melody (Greek
+    incipit), melody_en, idiomelon / automelon and, when sources disagree, music_conflicts. Rules' own tone is kept."""
+    from . import melody
+    i = melody.info(h.id)
+    extra = {k: i[k] for k in ("melody", "melody_en", "idiomelon") if i[k] is not None}
+    if i["automelon"]:
+        extra["automelon"] = True
+    if i["conflicts"]:
+        extra["music_conflicts"] = i["conflicts"]
+    if i["tone"] and h.tone and i["tone"] != h.tone:
+        extra["music_conflicts"] = extra.get("music_conflicts", []) + [f"tone: Rule {h.tone} / sources {i['tone']}"]
+    if not extra and (h.tone or not i["tone"]):
+        return h
+    return Hymn(h.id, h.label, h.tone or i["tone"], h.kind, {**h.meta, **extra})
+
+
+def music_phrase(h: Hymn) -> str:
+    """'Tone 1, to Ὢ τοῦ παραδόξου θαύματος (Marvel at the wondrous paradox)' | 'Tone 8 (idiomelon)' | '' (tone unknown)."""
+    from . import melody
+    return melody.phrase(h.tone, h.meta.get("melody"), h.meta.get("melody_en"), h.meta.get("idiomelon"), h.meta.get("automelon"))
 
 
 def for_slot(slot: str, res, f: dict) -> list | None:
-    """Resolution of `slot` -> [Hymn] in order; None when the Rule gives no structured hymns (or the slot is missing)."""
+    """Resolution of `slot` -> [Hymn] in order (tone/melody attached, `with_music`); None when the Rule gives no structured hymns
+    (or the slot is missing)."""
     if res is None or res.status == "missing":
         return None
-    ex = _explicit(res.fill, f)
-    if ex is not None:
-        return ex
-    fn = SLOTS.get(slot)
-    return fn(res.fill, f) if fn else None
+    out = _explicit(res.fill, f)
+    if out is None:
+        fn = SLOTS.get(slot)
+        out = fn(res.fill, f) if fn else None
+    return [with_music(h) for h in out] if out else out
 
 
 # ------------------------------------------------------------------ dismissal (rules + calendar, no hymn text)
@@ -399,6 +554,24 @@ def dcs_keys(hid: str) -> list:
     m = re.fullmatch(r"oct/t(\d)/sun/prokeimenon", hid)
     if m:
         alts.append([f"liturgical.verses|psMA.sunday.m{m.group(1)}.prokeimenon.v{i}.text" for i in (1, 2)])
+    m = re.fullmatch(r"oct/t(\d)/sun/(lihc|aposticha|theotokionvespers|theotokionaposticha)(\d*)", hid)
+    if m:  # Saturday Great Vespers of the tone (oc.mN.d1 ocVE.*)
+        f = {"lihc": "Stichera", "aposticha": "Aposticha", "theotokionvespers": "SticTheotokion", "theotokionaposticha": "AposTheotokion"}[m.group(2)]
+        alts.append([f"oc.m{m.group(1)}.d1|ocVE.{f}{m.group(3)}.text"])
+    m = re.fullmatch(r"(men/\d\d-\d\d|named/\w+)/(lihc|aposticha|doxastikonvespers|doxastikonaposticha|doxastikonapostichanow|aposverse)(\d*)", hid)
+    if m and _dcs_menaion(m.group(1)):  # Menaion Vespers (me.mMM.dDD meVE.*; named Sundays on DCS's own day keys)
+        t, k, n = _dcs_menaion(m.group(1)), m.group(2), m.group(3)
+        if k == "aposverse":
+            alts.append([f"menaion.verses|psVE.{t.split('.', 1)[1]}.aposverse.v{n}.text"])
+        else:
+            f = VE_FIELDS[k]
+            alts.append([f"{t}|meVE.{f}{int(n):02d}.text" if k == "lihc" else f"{t}|meVE.{f}{n}.text"])
+    m = re.fullmatch(r"lit/vespers/stichologia(\d+)", hid)
+    if m:
+        alts.append([f"liturgical.verses|psVE.stichologia.v{int(m.group(1)):02d}.text"])
+    m = re.fullmatch(r"lit/vespers/aposverse/saturday(\d)", hid)
+    if m:
+        alts.append([f"liturgical.verses|psVE.saturday.aposverse.v{m.group(1)}.text"])
     m = re.fullmatch(r"lit/sun/t(\d)/(prokeimenon|alleluia)", hid)
     if m:
         alts.append([f"liturgical.verses|psLI.sunday.m{m.group(1)}.{m.group(2)}.v{i}.text" for i in (1, 2, 3)])
@@ -413,6 +586,20 @@ def dcs_keys(hid: str) -> list:
 
 # our feast ids -> DCS refrain names (prayers|pr.antiphon2.<name>.text)
 REFRAIN2_DCS = {"nativity": "christmas", "theophany": "epiphany", "presentation": "meeting", "palm_sunday": "palm"}
+
+# Vespers stichera ids -> DCS meVE field names; DCS keys named Sundays by their own Menaion day codes (pages 2026-12-12, -19, -26)
+VE_FIELDS = {"lihc": "Stichera", "aposticha": "Aposticha", "doxastikonvespers": "SticGlory", "doxastikonaposticha": "AposGlory",
+             "doxastikonapostichanow": "AposBoth"}
+DCS_NAMED_DAY = {"forefathers": "dFF", "before_nativity": "dBC", "after_nativity": "dAC"}
+
+
+def _dcs_menaion(base: str) -> str | None:
+    """'men/11-21' -> 'me.m11.d21'; 'named/forefathers' -> 'me.m12.dFF'; else None."""
+    m = re.fullmatch(r"men/(\d\d)-(\d\d)", base)
+    if m:
+        return f"me.m{m.group(1)}.d{m.group(2)}"
+    m = re.fullmatch(r"named/(\w+)", base)
+    return f"me.m12.{DCS_NAMED_DAY[m.group(1)]}" if m and m.group(1) in DCS_NAMED_DAY else None
 
 
 # ------------------------------------------------------------------ DCS key -> hymn id (answer key: which hymns a DCS page prints)
@@ -466,4 +653,15 @@ def id_from_dcs(topic: str, field_: str) -> str | None:
     m = re.fullmatch(r"movable\.verses\|psLI\.(tr|pe)\.d(\d{3})\.(prokeimenon|alleluia|communion)\.v1\.text", key)
     if m:
         return f"mov/{int(m.group(2)) - MOVABLE_BASE}/{m.group(3)}"
+    m = re.fullmatch(r"oc\.m(\d)\.d1\|ocVE\.(Stichera|Aposticha|SticTheotokion|AposTheotokion)(\d*)\.text", key)
+    if m:
+        k = {"Stichera": "lihc", "Aposticha": "aposticha", "SticTheotokion": "theotokionvespers", "AposTheotokion": "theotokionaposticha"}[m.group(2)]
+        return f"oct/t{m.group(1)}/sun/{k}{m.group(3)}"
+    m = re.fullmatch(r"me\.m(\d\d)\.d(\w\w)\|meVE\.(\w+?)(\d*)\.text", key)
+    if m and m.group(3) in {v: k for k, v in VE_FIELDS.items()}:
+        named_day = {v: k for k, v in DCS_NAMED_DAY.items()}
+        d = m.group(2)
+        base = f"men/{m.group(1)}-{d}" if d.isdigit() else f"named/{named_day[f'd{d}']}" if f"d{d}" in named_day and m.group(1) == "12" else None
+        k = {v: k for k, v in VE_FIELDS.items()}[m.group(3)]
+        return f"{base}/{k}{int(m.group(4)) if m.group(4) else ''}" if base else None
     return None

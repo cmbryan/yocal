@@ -604,6 +604,13 @@ def key_for(service: str, date: dt.date, cache: str, offline: bool = False):
         if _feast_day(service, date):  # festal full text: festal layout wins where the Abbr is silent (prokeimenon: always)
             fk = parse_feast_vespers(full) if service == "vespers" else parse_feast_matins(full)
             key.update({s: v for s, v in fk.items() if s not in key or (s == "vespers.prokeimenon" and not ab)})
+    if service == "vespers" and (full or ves):  # heading tone / melody per group (issue #86; compare.music_diffs, non-blocking)
+        from .melody import anca_groups
+        gs = anca_groups(full or ves)
+        for sec, slot in (("lihc", "vespers.lihc.stichera"), ("aposticha", "vespers.aposticha")):
+            mus = [{k: g[k] for k in ("kind", "tone", "melody_en", "heading")} for g in gs if g["section"] == sec and g["hymns"]]
+            if mus and slot in key:
+                key[slot]["music"] = mus
     if not key:
         notes.append("no ANCA file for this date")
     return key, used, notes
