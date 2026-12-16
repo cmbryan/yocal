@@ -71,7 +71,7 @@ def blocks_from(lines: list) -> list:
     def flush():
         nonlocal cur
         if cur:
-            cur["text"] = re.sub(r"\bmer cy\b", "mercy", re.sub(r"\s+(?:[A-Z]{3,}(?: [A-Z]{3,})+|Ode ix\.|After the Gospel Reading\.|The Prayer For The Departed\d?|The troparia for the Departed.*)$", "", re.sub(r"\s+", " ", cur["text"].replace("ﬁ", "fi")))).strip()
+            cur["text"] = re.sub(r"\bmer cy\b", "mercy", re.sub(r"\s+(?:ENTRANCE CHANT.*|[A-Z]{3,}(?: [A-Z]{3,})+|Ode ix\.|After the Gospel Reading\.|The Prayer For The Departed\d?|The troparia for the Departed.*)$", "", re.sub(r"\s+", " ", cur["text"].replace("ﬁ", "fi")))).strip()
             if cur["text"] or cur.get("role"):
                 blocks.append(cur)
         cur = None
@@ -254,7 +254,7 @@ def build(pdf: str, config: str = CONFIG, service: str = "liturgy") -> dict:
         if sc["start"].startswith(("^Deacon:", "^Priest:", "^Choir:")):
             raw = lines[i:end]  # the anchor line is itself text
         if sc.get("replace"):
-            blocks = [{"t": "slot", "slot": sc["replace"]}]
+            blocks = [{"t": "slot", "slot": r} for r in ([sc["replace"]] if isinstance(sc["replace"], str) else sc["replace"])]
             if sc.get("lead_rubric"):  # our own wording (the booklet's rubric is not in every week's booklet)
                 blocks.insert(0, {"t": "rubric", "text": sc["lead_rubric"]})
         else:

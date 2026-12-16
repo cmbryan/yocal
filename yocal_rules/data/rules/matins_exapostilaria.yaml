@@ -1,0 +1,23 @@
+# Sunday Matins exaposteilaria (Typikon Ch I s5 XIV p.30): after “Holy is the Lord our God” the Eothinon's (the Resurrection), plus the feast's in a fore/after-feast
+# period. Typikon: Theotokos feast and its leavetaking, or the leavetaking of a Lord's feast: Resurrection 1x, feast 2x; a Sunday after a Lord's feast:
+# Resurrection, feast, then the day's. Feast days on a Sunday and Pentecostarion Sundays are not modelled: the slot is `kind: undetermined` (a visible gap).
+- {id: mat.exap.res, slot: matins.exapostilaria, tier: 4, when: [{pred: sunday}], fill: {kind: res},
+   source: typikon, locator: "Ch I s5 XIV p.30 (Sunday: the exaposteilarion of the Eothinon)", status: explicit}
+- {id: mat.exap.afterfeast, slot: matins.exapostilaria, tier: 2,
+   when: [{pred: sunday}, {pred: feast_period_in, args: ["afterfeast:*"]}, {pred: feast_period_class_is, args: [lord, theotokos]}],
+   fill: {kind: res_feast}, source: parish,
+   locator: "parish booklet and ANCA ORTHROS 2026-11-22 (Sunday in the afterfeast of the Entrance: Eothinon 3, then the feast's); Typikon Ch I s5 XIV p.30 (Sunday after a feast of the Lord: Resurrection, feast, then the day's)",
+   status: inferred, evidence: "parish booklet Matins 2026-11-22 and ANCA ORTHROS 2026-11-22 print the Eothinon's then the feast's exaposteilarion once each",
+   conflict: {with: [mat.exap.res], status: decided, note: "Typikon Ch I s5 XIV p.30 gives the Resurrection's alone for an ordinary Sunday and is silent on a Sunday in a Theotokos afterfeast; for a Lord's afterfeast it adds the day's (saint's) exaposteilarion, not modelled here."}}
+- {id: mat.exap.leavetaking, slot: matins.exapostilaria, tier: 2,
+   when: [{pred: sunday}, {pred: feast_period_in, args: ["leavetaking:*"]}, {pred: feast_period_class_is, args: [lord, theotokos]}],
+   fill: {kind: res_feast2}, source: typikon, locator: "Ch I s5 XIV p.30 (leavetaking of a feast of the Mother of God or of the Lord: Resurrection 1x, feast 2x)", status: explicit}
+- {id: mat.exap.feast_sunday, slot: matins.exapostilaria, tier: 1, when: [{pred: sunday}, {pred: feast_on_sunday}],
+   fill: {kind: undetermined}, source: typikon, locator: "Ch I s5 XIV p.30 (feast on a Sunday: not modelled)", status: inferred,
+   evidence: "no Rule yet: the exaposteilaria of a Sunday feast are a gap, not the ordinary Sunday's"}
+- {id: mat.exap.pentecostarion, slot: matins.exapostilaria, tier: 1, when: [{pred: sunday}, {pred: pascha_days_between, args: [7, 35]}],
+   fill: {kind: undetermined}, source: typikon, locator: "Ch I s5 XIV p.30 (Pentecostarion Sundays: Pascha's/Sunday's/Thomas Sunday's: not modelled)", status: inferred,
+   evidence: "no Rule yet: a gap, not the ordinary Sunday's"}
+- {id: mat.exap.feast_day, slot: matins.exapostilaria, tier: 1, when: [{pred: feast_not_sunday}],
+   fill: {kind: undetermined}, source: typikon, locator: "Ch I s5 XIV p.30 (feast days: not modelled)", status: inferred,
+   evidence: "no Rule yet for the exaposteilaria on a weekday feast: a gap, not the ordinary Sunday's"}

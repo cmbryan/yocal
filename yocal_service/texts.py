@@ -23,7 +23,7 @@ import yaml
 
 from yocal_rules import hymns
 
-from . import anca_texts, booklet_readings, dcs_page, store
+from . import anca_orthros, anca_texts, booklet_readings, dcs_page, store
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 PARISH = os.path.join(DATA, "parish_texts.yaml")
@@ -180,10 +180,24 @@ def ingest_dcs_page(con, html: str, date: str, origin: str) -> int:
     return n
 
 
+def _communion_parts(lines: list):
+    """Booklet Sunday koinonikon lines [(role, text)] -> [refrain, verse, ...] (the “Alleluia” tails are added when rendered)."""
+    strip = lambda t: re.sub(r"\s*(?:Alleluia[.,!]?\s*){1,3}$", "", t, flags=re.I).strip().rstrip("!.") + "."
+    refrain = strip(lines[0][1]).replace("!", ",")
+    verses = [t for r, t in lines if r == "Reader"]
+    return [refrain] + verses if verses else None
+
+
 def ingest_booklets(con) -> int:
     """Parish booklet prokeimena/Alleluia verses -> hymn ids (ordinary items: the booklet's Sunday tone; Forefathers: named Sunday)."""
     n = 0
     for it in booklet_readings.load():
+        c = it.get("communion")
+        if c and c.get("lines"):
+            parts = _communion_parts(c["lines"])
+            if parts:
+                put(con, "parish", "lit/communion/sunday", "\n\n".join(parts), f"parish booklet {it['booklet']}", it.get("date") or "")
+                n += 1
         for kind in ("prokeimenon", "alleluia"):
             x = it.get(kind)
             if not x or not x.get("lines"):
@@ -230,9 +244,11 @@ def ingest(cache: str = CACHE, root: str | None = None) -> dict:
     old = con.rows["anca"]  # ANCA rows are derived from the cached files: rebuilt, so a corrected heading/text mapping drops stale keys
     con.rows["anca"] = {}
     stats["anca"] = dict(anca_texts.ingest(con, put, cache, _facts))
+    stats["anca_orthros"] = anca_orthros.ingest(con, put, cache)
     for k, r in old.items():  # keep rows whose source file this machine does not have
         day = re.search(r"(\d{4}-\d\d-\d\d)", r.get("origin", ""))
-        if k not in con.rows["anca"] and not (day and os.path.exists(os.path.join(cache, f"anca-{day.group(1)}-READ.txt"))):
+        kind = "ORTHROS" if "ORTHROS" in r.get("origin", "") else "READ"
+        if k not in con.rows["anca"] and not (day and os.path.exists(os.path.join(cache, f"anca-{day.group(1)}-{kind}.txt"))):
             con.rows["anca"][k] = r
     if con.rows["anca"] != old:
         con.dirty.add("anca")

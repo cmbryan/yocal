@@ -1,0 +1,4 @@
+# The Synaxarion (plain reading) after the kontakia on Sundays: parish practice (booklets and ANCA ORTHROS print it every Sunday; text: ANCA ORTHROS by date).
+- {id: mat.synaxarion.sunday, slot: matins.synaxarion, tier: 4, when: [], fill: {kind: menaion},
+   source: anca, locator: "ANCA ORTHROS 2026-11-22 and the parish booklets (the same text) (The Synaxarion, plain reading, of the calendar date, after the kontakia and before Ode 9)",
+   status: inferred, evidence: "parish booklet Matins 2026-11-22; ANCA ORTHROS 2026-11-22"}

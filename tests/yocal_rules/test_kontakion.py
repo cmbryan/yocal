@@ -69,7 +69,7 @@ def test_anca_both_hymns_entrance_afterfeast():
     r = assemble.build("matins", dt.date(2026, 11, 22))
     k = next(x for s, _, x in r.slots if s == "matins.kontakion")
     assert [h.id for h in hymns.matins_kontakion(k.fill, r.facts)] == [
-        "oct/t8/sun/kontakion", "oct/t8/sun/oikos", "men/11-21/kontakion"]
+        "men/11-21/kontakion", "oct/t8/sun/kontakion", "oct/t8/sun/oikos"]  # the feast's first (parish booklet and ANCA ORTHROS 2026-11-22)
 
 
 def test_liturgy_author():

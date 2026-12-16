@@ -275,21 +275,102 @@ def matins_kontakion(fill: dict, f: dict) -> list | None:
         fb = day_feast(f)
         if not fb:
             return None
-        out.append(Hymn(f"{fb}/kontakion", "Kontakion of the feast", None, "kontakion"))
+        out.insert(0, Hymn(f"{fb}/kontakion", "Kontakion of the feast", None, "kontakion"))  # the feast's first (ANCA ORTHROS 2026-11-22, parish booklet)
     return out
+
+
+# the psalm verses before the Lauds stichera (DCS psMA.lauds.stichologia.vNN, counted down from the end of Ps 150); 4 Resurrection + 4 feast:
+# res: v06..v03, feast: v02, v01, then the feast's own two verses (DCS psVE.mMM.dDD.aposverse).
+_LAUDS_VERSES_4_4 = ["06", "05", "04", "03", "02", "01"]
+
+
+def _verse(hid: str, label: str) -> Hymn:
+    return Hymn(hid, label, None, "verse")
+
+
+# named Sundays whose Lauds block is the Sunday's own, not the calendar saint's
+_SUNDAY_BLOCKS = ("fathers", "forefathers", "before_nativity", "before_theophany", "all_saints")
+
+
+def _lauds_base(others: list, f: dict) -> str | None:
+    """Hymn-id base of the one non-resurrectional Lauds block, only where its owner is certain (feast or calendar saint).
+
+    Fill `other` gives counts, not owners, so guessing from the date silently picks the wrong hymns. None (a visible gap) for:
+    - two or more blocks: which is the Sunday's, the feast's or the saint's is not stated;
+    - forefeast: the Rule appoints the forefeast's stichera, not the feast's. TODO: `forefeast_base()` (used for apolytikia)
+      may serve, once confirmed that the first forefeast day's stichera are sung on a later forefeast Sunday;
+    - Triodion / Lent / Pentecostarion: the block is the movable Sunday's. TODO: give those their own ids (`mov/…`);
+    - named Sundays outside a feast period (Fathers, Forefathers, …): the block is the Sunday's.
+    """
+    period = (f.get("feast_period") or "").split(":")[0]
+    if len(others) != 1 or period == "forefeast":
+        return None
+    if f.get("major_feast"):
+        return day_feast(f)
+    if f.get("season") != "ordinary":
+        return None
+    if period:  # afterfeast / leavetaking
+        return day_feast(f)
+    if (named(f) or "").startswith(_SUNDAY_BLOCKS):
+        return None
+    return saint_base(f)
 
 
 def matins_praises(fill: dict, f: dict) -> list | None:
-    """Resurrectional stichera of Lauds (Octoechos Lauds1..n, n = `res`); a day's own praises (`other`) are not yet modelled."""
+    """Lauds stichera: `res` resurrectional (Octoechos Lauds1..n) then each `other` block of the feast / saint (Menaion Lauds1..n),
+    then Glory (eothinon: its Doxastikon + Theotokion; other: the feast's Glory sticheron). Psalm verses are added for the 4+4 shape.
+    A block whose owner is not certain (see `_lauds_base`) makes the whole slot None (a visible gap)."""
     t = f.get("tone")
-    if not t or fill.get("other") or not fill.get("res"):
+    if not t or not fill.get("res"):
         return None
     t, n = int(t), int(fill["res"])
-    out = [Hymn(f"oct/t{t}/sun/lauds{k}", f"Lauds sticheron {k} (Tone {t})", t, "praises") for k in range(1, n + 1)]
-    if f.get("eothinon") and fill.get("glory") == "eothinon":  # Glory: the Doxastikon of the Eothinon (DCS eo.eNN)
-        out.append(Hymn(f"eothinon/{int(f['eothinon']):02d}/doxastikon", f"Doxastikon of Eothinon {int(f['eothinon'])}", None, "praises"))
-        out.append(Hymn(f"eothinon/{int(f['eothinon']):02d}/theotokion", f"Theotokion of Eothinon {int(f['eothinon'])}", None, "praises"))
+    others = fill.get("other") or []
+    bases = [_lauds_base(others, f)] if others else []
+    if None in bases:
+        return None
+    shape44 = n == 4 and others == [4] and bool(f.get("feast_period")) and bases[0].startswith("men/")
+    verses = list(_LAUDS_VERSES_4_4) if shape44 else []
+    out = []
+    for k in range(1, n + 1):
+        if verses:
+            out.append(_verse(f"lit/matins/lauds/verse/{verses.pop(0)}", "Verse"))
+        out.append(Hymn(f"oct/t{t}/sun/lauds{k}", f"Lauds sticheron {k} (Tone {t})", t, "praises"))
+    for cnt, b in zip(others, bases):
+        for k in range(1, cnt + 1):
+            if shape44:  # feast verses: the last two Ps 150 verses, then the feast's own two
+                out.append(_verse(f"lit/matins/lauds/verse/{verses.pop(0)}", "Verse") if verses else _verse(f"{b}/aposverse{k - 2}", "Verse"))
+            out.append(Hymn(f"{b}/lauds{k}", f"Lauds sticheron {k} of the feast / saint", None, "praises"))
+    glory = fill.get("glory")
+    if glory == "eothinon" and f.get("eothinon"):  # Glory: the Doxastikon of the Eothinon (DCS eo.eNN); Now: the Theotokion
+        e = int(f["eothinon"])
+        out.append(Hymn(f"eothinon/{e:02d}/doxastikon", f"Doxastikon of Eothinon {e}", None, "praises"))
+        out.append(Hymn("lit/matins/lauds/theotokion", "Theotokion", None, "praises"))  # not per Eothinon: the booklets print “You are supremely blessed” under Eothinon 1 and 3 alike
+    elif glory == "other" and bases:
+        out.append(Hymn(f"{bases[-1]}/laudsglory", "Glory sticheron of the feast", None, "praises"))
+    elif glory is None and others:
+        pass  # Glory unstated by the Rule (praises.yaml: left unstated unless the Typikon says): nothing is guessed
     return out
+
+
+def matins_exapostilaria(fill: dict, f: dict) -> list | None:
+    """Exaposteilaria after “Holy is the Lord” (Typikon Ch I s5 XIV p.30): the Eothinon's (resurrection), then the feast's when the Rule says.
+    kinds: res | res_feast (Eothinon, feast) | res_feast2 (Eothinon, feast twice: Theotokos feast / leavetaking)."""
+    k = fill.get("kind")
+    e = f.get("eothinon")
+    if k not in ("res", "res_feast", "res_feast2") or not e:
+        return None
+    out = [Hymn(f"eothinon/{int(e):02d}/exaposteilarion", f"Exapostilarion of Eothinon {int(e)}", None, "exapostilarion")]
+    if k != "res":
+        fb = day_feast(f)
+        if not fb:
+            return None
+        out += [Hymn(f"{fb}/exapostilarion", "Exapostilarion of the feast", None, "exapostilarion")] * (2 if k == "res_feast2" else 1)
+    return out
+
+
+def matins_synaxarion(fill: dict, f: dict) -> list | None:
+    """The Synaxarion of the calendar date (plain reading, after the kontakia; text: ANCA ORTHROS)."""
+    return [Hymn(f"men/{f['mmdd']}/synaxarion", "Synaxarion", None, "synaxarion")] if fill.get("kind") == "menaion" else None
 
 
 def matins_canon(fill: dict, f: dict) -> list | None:
@@ -322,7 +403,8 @@ SLOTS = {"matins.hypakoe": lambda fill, f: hypakoe({**f, "tone": fill.get("tone"
          "liturgy.antiphons": antiphons, "liturgy.eisodikon": eisodikon, "liturgy.trisagion": trisagion, "liturgy.megalynarion": megalynarion,
          "liturgy.alleluia": alleluia, "liturgy.communion": communion,
          "matins.apolytikia": apolytikia, "matins.prokeimenon": matins_prokeimenon, "matins.kontakion": matins_kontakion,
-         "matins.praises": matins_praises, "matins.canon": matins_canon, "matins.megalynarion": matins_megalynarion}
+         "matins.praises": matins_praises, "matins.canon": matins_canon, "matins.megalynarion": matins_megalynarion,
+         "matins.exapostilaria": matins_exapostilaria, "matins.synaxarion": matins_synaxarion}
 
 
 def for_slot(slot: str, res, f: dict) -> list | None:
@@ -340,6 +422,12 @@ def for_slot(slot: str, res, f: dict) -> list | None:
 PHRASES = {"resurrection": "he who rose from the dead"}  # Typikon Ch I s4 p.17-18; other characteristic phrases: to be entered
 
 
+# the Theotokos clause of the dismissal on a Theotokos feast and during its fore/after-feast period: “… his all-pure and holy Mother, whose <X> we now celebrate”
+# (ANCA Liturgy Variables, every year 2018-2025: Entrance 2018-11-25 .., Nativity 2018-09-09 .., Dormition 2018-08-19 .., Annunciation 2018-03-25)
+THEOTOKOS_CLAUSE = {"entrance": "Entrance into the Holy of Holies", "entrance_theotokos": "Entrance into the Holy of Holies",
+                    "nativity_theotokos": "Nativity", "dormition": "Dormition and translation into the heavens", "annunciation": "Annunciation"}
+
+
 def dismissal(dis, phrase, f: dict) -> dict:
     """liturgy.dismissal + liturgy.dismissal_phrase resolutions -> {phrase, phrase_known, author, saints}."""
     pf = (phrase.fill if phrase and phrase.status != "missing" else {}) or {}
@@ -349,7 +437,8 @@ def dismissal(dis, phrase, f: dict) -> dict:
     if df.get("saint_named"):
         na = df.get("named_as", "")
         saints = (f.get("desig_g") or f.get("desig")) if na.startswith("the Sunday") else (f.get("dismissal_saint") or f.get("principal_name"))
-    return {"phrase_kind": p, "phrase": PHRASES.get(p), "clause": pf.get("clause"),
+    clause = pf.get("clause")
+    return {"phrase_kind": p, "phrase": PHRASES.get(p), "clause": clause, "clause_text": THEOTOKOS_CLAUSE.get(day_feast_name(f) or "") if clause == "theotokos" else None,
             "author": df.get("author") or f.get("liturgy_author"), "saints": saints or None}
 
 
@@ -375,6 +464,11 @@ def dcs_keys(hid: str) -> list:
             alts.append([f"menaion.verses|psLI.m{mm}.d{dd}.{k}.v{i}.text" for i in (1, 2, 3)])
         elif k == "communion":
             alts.append([f"menaion.verses|psLI.m{mm}.d{dd}.communion.v1.text"])
+        elif k in ("lauds", "exapostilarion", "laudsglory"):  # Matins stichera of the feast / saint (DCS Menaion Matins page)
+            name = {"lauds": f"Lauds{n}", "exapostilarion": "Exaposteilarion1", "laudsglory": "LaudsGlory"}[k]
+            alts.append([f"me.m{mm}.d{dd}|meMA.{name}.text"])
+        elif k == "aposverse":  # the feast's own psalm verses before its Lauds stichera
+            alts.append([f"menaion.verses|psVE.m{mm}.d{dd}.aposverse.v{n}.text"])
         elif k == "antiphon":  # festal antiphon n: its verses (refrains are rendered from the booklet + refrain2)
             alts.append([f"menaion.verses|psLI.m{mm}.d{dd}.antiphon{n}.v{i}.text" for i in range(1, 9)])
         elif k == "eisodikon":
@@ -414,6 +508,11 @@ def dcs_keys(hid: str) -> list:
     m = re.fullmatch(r"lit/sun/t(\d)/(prokeimenon|alleluia)", hid)
     if m:
         alts.append([f"liturgical.verses|psLI.sunday.m{m.group(1)}.{m.group(2)}.v{i}.text" for i in (1, 2, 3)])
+    if hid == "lit/matins/lauds/theotokion":
+        alts.append(["oc.m2.d1|ocMA.Kathisma23.text"])  # “You are supremely blessed, O Virgin Theotokos” (DCS 2026-11-22 Matins)
+    m = re.fullmatch(r"lit/matins/lauds/verse/(\d\d)", hid)
+    if m:
+        alts.append([f"liturgical.verses|psMA.lauds.stichologia.v{m.group(1)}.text"])
     m = re.fullmatch(r"lit/refrain2/(\w+)", hid)
     if m:  # the phrase of the 2nd-antiphon / entrance-hymn refrain ("who sat on a donkey's colt.")
         alts.append([f"prayers|pr.antiphon2.{REFRAIN2_DCS.get(m.group(1), m.group(1))}.text"])

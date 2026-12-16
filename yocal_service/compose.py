@@ -117,7 +117,14 @@ def hymn_paras(h: hymns.Hymn, t: dict | None, role: str = "Choir") -> list:
             out += [mk("Reader", v), mk("Choir", ALLELUIA)]
         return out
     if h.kind == "communion":
+        if len(ps) > 1:  # refrain, then each verse (reader) answered by the refrain (parish booklet)
+            ref = ps[0].rstrip(".") + ". " + "Alleluia. Alleluia. Alleluia."
+            return [mk("Choir", ref, h.label)] + [x for v in ps[1:] for x in (mk("Reader", v), mk("Choir", ref))]
         return [mk("Choir", " ".join(ps).rstrip(".") + ". Alleluia, alleluia, alleluia.", h.label)]
+    if h.kind == "verse":
+        return [mk("Verse", p) for p in ps]
+    if h.kind == "synaxarion":
+        return [mk("Reader", p, h.label if i == 0 else None) for i, p in enumerate(ps)]
     return [mk(role, p, h.label if i == 0 else None) for i, p in enumerate(ps)]
 
 
@@ -190,8 +197,10 @@ def v_dismissal(day, f, ctx, template_text: str = "", **_):
     saint = ("Basil the Great, archbishop of Cæsarea, whose Liturgy we have celebrated;" if d["author"] == "Basil the Great"
              else "John Chrysostom, archbishop of Constantinople, whose Liturgy we have celebrated;")
     txt = re.sub(r"John Chrysostom, archbishop of Constantinople; or Basil the Great,.*?we have celebrated;", saint, txt)
+    if d.get("clause_text"):  # the feast named in the Theotokos clause (hymns.THEOTOKOS_CLAUSE)
+        txt = re.sub(r"(his all pure and holy Mother),( by the power)", rf"\1, whose {d['clause_text']} we now celebrate,\2", txt)
     out = [_P("Priest", txt, "pdf+rules")]
-    if d["clause"]:
+    if d["clause"] and not (d.get("clause_text") and "we now celebrate" in txt):
         out.append(_P("", f"Also name the feast in the {d['clause']} clause (Rule liturgy.dismissal_phrase).", "gap"))
     return out
 
@@ -234,12 +243,10 @@ def v_matins_ps50(day, f, ctx, **_):
 
 
 def v_matins_exapostilaria(day, f, ctx, **_):
-    """Exapostilarion of the week's Eothinon (DCS eo.eNN)."""
-    n = f.get("eothinon")
-    if not n:
-        return []
-    n = int(n)
-    return fixed_paras(ctx, f"eothinon/{n:02d}/exaposteilarion", f"Exapostilarion of Eothinon {n}")
+    """Exaposteilaria the Rules appoint (Eothinon's, plus the feast's); a visible gap where the Rules do not decide yet."""
+    if ctx["hymns"].get("matins.exapostilaria") is None:
+        return [_P("", "Exaposteilaria of this day: not determined by the Rules yet", "gap")]
+    return slot_paras(ctx, "matins.exapostilaria")
 
 
 MATINS_RESOLVERS = {
@@ -250,6 +257,7 @@ MATINS_RESOLVERS = {
     "matins.apolytikia": lambda d, f, ctx, **k: slot_paras(ctx, "matins.apolytikia"),
     "matins.prokeimenon": lambda d, f, ctx, **k: slot_paras(ctx, "matins.prokeimenon"),
     "matins.kontakion": lambda d, f, ctx, **k: slot_paras(ctx, "matins.kontakion"),
+    "matins.synaxarion": lambda d, f, ctx, **k: slot_paras(ctx, "matins.synaxarion"),
     "matins.praises": lambda d, f, ctx, **k: slot_paras(ctx, "matins.praises"),
     "matins.hypakoe": v_matins_hypakoe, "matins.doxology": v_matins_doxology, "matins.ps50": v_matins_ps50,
 }

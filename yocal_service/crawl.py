@@ -1,6 +1,7 @@
 """One-off, rate-limited fill of the download cache (read-only fetches; each page/file fetched once, then cached).
 
     python -m yocal_service.crawl dcs [FROM [TO]]   # DCS Liturgy pages (li, li2) for every day not yet cached non-empty
+    python -m yocal_service.crawl orthros [START END]   # ANCA ORTHROS (Matins) file of every Sunday
     python -m yocal_service.crawl anca              # ANCA READ ('Liturgy Variables') file of every date in data/anca_pages.json
 
 Then `python -m yocal_service.texts ingest` saves the texts into the sources store.
@@ -91,6 +92,25 @@ def crawl_anca() -> dict:
     return st
 
 
+def crawl_orthros(start: dt.date, end: dt.date) -> dict:
+    """ANCA ORTHROS file of every Sunday in [start, end] (the Matins text: Synaxarion, Praises stichera DCS lacks); cached, rate-limited."""
+    st = {"sundays": 0, "fetched": 0, "found": 0}
+    d = start
+    while d <= end:
+        if d.weekday() == 6:
+            st["sundays"] += 1
+            fn = os.path.join(CACHE, f"anca-{d.isoformat()}-ORTHROS.txt")
+            if not _cached(fn):
+                st["fetched"] += 1
+                try:
+                    st["found"] += bool(anca.fetch(d, "ORTHROS", CACHE))
+                except Exception as e:
+                    print(f"orthros {d}: {type(e).__name__}: {e}", file=sys.stderr)
+                time.sleep(DELAY)
+        d += dt.timedelta(days=1)
+    return st
+
+
 def main(argv=None):
     a = argv if argv is not None else sys.argv[1:]
     if a[:1] == ["dcs"]:
@@ -99,6 +119,10 @@ def main(argv=None):
         print(crawl_dcs(s, e))
     elif a[:1] == ["anca"]:
         print(crawl_anca())
+    elif a[:1] == ["orthros"]:
+        s = dt.date.fromisoformat(a[1]) if len(a) > 1 else dt.date.today()
+        e = dt.date.fromisoformat(a[2]) if len(a) > 2 else dt.date.today() + dt.timedelta(days=400)
+        print(crawl_orthros(s, e))
     else:
         print(__doc__)
 

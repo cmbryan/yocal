@@ -56,6 +56,10 @@ def extract(pdf: str) -> dict:
     if p:
         tone = re.search(r"Tone (\d)", h)
         out["alleluia"] = {"title": h, "tone": int(tone.group(1)) if tone else out["sunday_tone"], "lines": [list(x) for x in p if x[0] in ("Reader", "Choir")]}
+    # Sunday koinonikon with its verses (the booklet's “Normally on a Sunday it is:” text): refrain, then the reader's verses
+    h, p = _section(lines, r"^The Communion of the Clergy\b.*", r"^The Pre-Communion|^Pre-Communion")
+    if p and p[0][0] == "Choir" and p[0][1].startswith("Praise the Lord from the heavens"):
+        out["communion"] = {"title": h, "tone": None, "lines": [list(x) for x in p if x[0] in ("Reader", "Choir")]}
     return out
 
 

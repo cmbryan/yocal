@@ -94,6 +94,11 @@ def describe(slot: str, res, f: dict):
         return [f"- {fl['total']} resurrectional stichera — Octoechos {_tone(f['tone'])}"]
     if slot == "matins.hypakoe":
         return [f"- Hypakoe — {_tone(fl['tone'])}"]
+    if slot == "matins.exapostilaria":
+        return {"res": ["- Exapostilarion of the Eothinon"], "res_feast": ["- Exapostilarion of the Eothinon, then of the feast"],
+                "res_feast2": ["- Exapostilarion of the Eothinon, then of the feast twice"]}.get(fl["kind"], ["- Exaposteilaria: not determined by the Rules yet"])
+    if slot == "matins.synaxarion":
+        return ["- Synaxarion of the day (plain reading)"]
     if slot == "matins.megalynarion":
         return {"more_honorable": ["- “My soul magnifies the Lord” with “More honorable than the Cherubim”"],
                 "feast_ode9": ["- The feast's 9th ode with its megalynaria, in place of “More honorable”"],
