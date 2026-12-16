@@ -9,11 +9,11 @@
    source: bpbasil, locator: "Ranking of Feasts: Menaion has two distinct sets of 3 stichera (flag in bpbasil_flags.csv)",
    status: inferred, evidence: "#32: ANCA 4R+6 on 20/36 flagged Sundays vs 2/100 unflagged, 23/26 repeated date keys stable; no Antiochian source states it"}
 - {id: ves.lihc.glory, slot: vespers.lihc.stichera, tier: 4,
-   when: [{pred: sunday_eve}, {pred: in_slice}, {pred: saint_has_glory}], fill: {res: 6, other: [4]},
-   source: typikon, locator: "Ch III p.48 (6R+4 when the saint has a Glory)", status: explicit}
+   when: [{pred: sunday_eve}, {pred: in_slice}, {pred: saint_has_glory}], fill: {res: 6, other: [4], of: [saint], glory: saint, now: theotokion},
+   source: typikon, locator: "Ch III p.48 (6R+4 when the saint has a Glory; Glory for the saint, Now the theotokion of the tone)", status: explicit}
 - {id: ves.lihc.no_glory, slot: vespers.lihc.stichera, tier: 4,
-   when: [{pred: sunday_eve}, {pred: in_slice}, {pred: saint_no_glory}], fill: {res: 7, other: [3]},
-   source: typikon, locator: "Ch III p.48 (7R+3 when the saint has no Glory)", status: explicit}
+   when: [{pred: sunday_eve}, {pred: in_slice}, {pred: saint_no_glory}], fill: {res: 7, other: [3], of: [saint], glory: theotokion},
+   source: typikon, locator: "Ch III p.48 (7R+3 when the saint has no Glory; 'Glory..., Now...' in the tone of the week)", status: explicit}
 - {id: ves.lihc.glory_unknown, slot: vespers.lihc.stichera, tier: 4,
    when: [{pred: sunday_eve}, {pred: glory_unknown}], fill: {},
    source: typikon, locator: "Ch III p.48 (input fact saint_has_glory not derivable for this date)",
@@ -134,15 +134,15 @@
 
 # ---- Sundays with their own Typikon section (verified in the local Typikon text; printed page cited)
 - {id: ves.lihc.named.fathers_4th, slot: vespers.lihc.stichera, tier: 0, when: [{pred: sunday_eve}, {pred: in_slice}, {pred: named_sunday_is, args: [fathers_4th_council]}],
-   fill: {res: 6, other: [4]}, source: typikon, locator: "Jul 13-19 Sunday of the Fathers of the 4th Council, p.432 (6R+4, Glory for the Fathers)", status: explicit,
+   fill: {res: 6, other: [4], of: [sunday], glory: sunday}, source: typikon, locator: "Jul 13-19 Sunday of the Fathers of the 4th Council, p.432 (6R+4, Glory for the Fathers)", status: explicit,
    conflict: {with: ["Typikon p.12 (4R+6 list)"], status: open, note: "Typikon p.12 lists 4R+6 for the Fathers of the 4th and 7th Councils; p.432 gives 6R+4. ANCA follows p.432 (6R+4 on 4 of 5 Sundays 2022-26; the fifth is a 4R+3+3 merge)."}}
 - {id: ves.lihc.named.fathers_7th, slot: vespers.lihc.stichera, tier: 0, when: [{pred: sunday_eve}, {pred: in_slice}, {pred: named_sunday_is, args: [fathers_7th_council]}],
-   fill: {res: 4, other: [6]}, source: typikon, locator: "p.12 (4R+6 for the Fathers of the 4th and 7th Councils)", status: explicit,
+   fill: {res: 4, other: [6], of: [sunday]}, source: typikon, locator: "p.12 (4R+6 for the Fathers of the 4th and 7th Councils)", status: explicit,
    conflict: {with: ["Typikon p.93 (6R+4)"], status: open, note: "Typikon p.93 (Sunday of the Fathers of the 7th Council) gives 6R+4; p.12 gives 4R+6. ANCA does 4R+6 on 4 of 5 Sundays 2022-26 (the fifth is a 4R+3+3 merge). Project default: follow p.12/ANCA. The window Oct 11-17 is narrower than the p.93 heading 'Oct 1-17' (ANCA evidence)."}}
 - {id: ves.lihc.named.forefathers, slot: vespers.lihc.stichera, tier: 0, when: [{pred: sunday_eve}, {pred: in_slice}, {pred: named_sunday_is, args: [forefathers]}],
-   fill: {res: 6, other: [4]}, source: typikon, locator: "Dec 11-17 Sunday of the Holy Forefathers, p.126 (6R+4, Glory for the Forefathers)", status: explicit}
+   fill: {res: 6, other: [4], of: [sunday], glory: sunday}, source: typikon, locator: "Dec 11-17 Sunday of the Holy Forefathers, p.126 (6R+4, Glory for the Forefathers)", status: explicit}
 - {id: ves.lihc.named.before_nativity_18_19, slot: vespers.lihc.stichera, tier: 0, when: [{pred: sunday_eve}, {pred: in_slice}, {pred: named_sunday_is, args: [before_nativity_18_19]}],
-   fill: {res: 6, other: [4]}, source: typikon, locator: "Sunday before the Nativity falling on Dec 18-19, p.133 (6R+4, Glory for the Sunday)", status: explicit}
+   fill: {res: 6, other: [4], of: [sunday], glory: sunday}, source: typikon, locator: "Sunday before the Nativity falling on Dec 18-19, p.133 (6R+4, Glory for the Sunday)", status: explicit}
 - {id: ves.lihc.named.before_nativity_24, slot: vespers.lihc.stichera, tier: 0, when: [{pred: sunday_eve}, {pred: named_sunday_is, args: [before_nativity_24]}],
    fill: {res: 0, other: [4, 4]}, source: typikon, locator: "Sunday before the Nativity falling on Dec 24, p.136 (8 stichera: 3 Forefathers repeated to 4 + 4 forefeast; nothing for the Resurrection)", status: explicit}
 - {id: ves.lihc.named.all_saints, slot: vespers.lihc.stichera, tier: 0, when: [{pred: sunday_eve}, {pred: in_slice}, {pred: named_sunday_is, args: [all_saints]}],

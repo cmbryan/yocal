@@ -60,11 +60,65 @@ def _apol(f, fill, liturgy=False):
     return lines
 
 
+_BOOK = {"oct": "Octoechos", "men": "Menaion", "mov": "Triodion/Pentecostarion", "named": "Menaion"}
+
+
+def _nums(ks: list) -> str:
+    """[1, 2, 3] -> '1–3'; [1, 1, 2, 3] -> '1, 1, 2, 3'."""
+    return f"{ks[0]}–{ks[-1]}" if len(ks) > 2 and ks == list(range(ks[0], ks[-1] + 1)) else ", ".join(map(str, ks))
+
+
+def stichera_lines(hs: list) -> list:
+    """Vespers stichera (hymns.for_slot) -> one line per run of one book/owner, tone and melody, with the verses it is sung at:
+    '- Verses 6–4: stichera 1–3 of the feast — Tone 1, to Ὢ τοῦ παραδόξου θαύματος (What a paradoxal) — Menaion 11-21'."""
+    from .hymns import music_phrase
+    out, run = [], []
+
+    def flush():
+        if not run:
+            return
+        h0 = run[0]
+        base, kind = h0.id.rsplit("/", 1)
+        ks = [int(re.search(r"(\d+)$", h.id.rsplit("/", 1)[1]).group(1)) for h in run]
+        vs = [h.meta.get("verse") for h in run]
+        what = re.sub(r" \d+ ", " ", " " + h0.label + " ").strip()  # 'Sticheron 1 of the feast' -> 'Sticheron of the feast'
+        what = re.sub(r"^(Resurrectional )?[Ss]ticheron", lambda m: (m.group(1) or "").lower() + "stichera", what)
+        what = re.sub(r"^(Resurrectional )?[Aa]postichon", lambda m: (m.group(1) or "").lower() + "aposticha", what)
+        what = re.sub(r"(stichera|aposticha)", rf"\1 {_nums(ks)}", what, count=1)
+        what = re.sub(r" \(Tone \d\)$", "", what)
+        at = ("Verse" + (f"s {vs[0]}–{vs[-1]}" if len(vs) > 1 else f" {vs[0]}") + ": ") if kind.startswith("lihc") and vs[0] else ""
+        if kind.startswith("aposticha"):
+            what += ", with their verses" if len(run) > 1 else ""
+        mp = music_phrase(h0).replace("(idiomelon)", "(idiomela)" if len(run) > 1 else "(idiomelon)")
+        b = base.split("/")
+        book = f"{_BOOK.get(b[0], b[0])}" + (f" {b[1]}" if b[0] in ("men", "mov") else "")
+        out.append(f"- {at}{what[0].upper() + what[1:] if not at else what}" + (f" — {mp}" if mp else "") + f" — {book}")
+        run.clear()
+
+    for h in hs:
+        if h.meta.get("at") != "sticheron":
+            flush()
+            mp = music_phrase(h)
+            b = h.id.split("/")
+            out.append(f"- {h.label}" + (f" — {mp}" if mp else "") + f" — {_BOOK.get(b[0], b[0])}" + (f" {b[1]}" if b[0] in ("men", "mov") else ""))
+            continue
+        if run and (h.id.rsplit("/", 1)[0] != run[-1].id.rsplit("/", 1)[0] or music_phrase(h) != music_phrase(run[-1])):
+            flush()
+        run.append(h)
+    flush()
+    return out
+
+
 def describe(slot: str, res, f: dict):
     """-> list of markdown lines for one slot."""
     fl = res.fill
     if res.status == "missing":
         return [f"- {TBD}"]
+    if slot in ("vespers.lihc.stichera", "vespers.aposticha"):  # each sticheron by id with its tone and melody (issue #86)
+        from .hymns import for_slot
+        hs = for_slot(slot, res, f)
+        if hs:
+            return stichera_lines(hs)
     if fl.get("parts") and slot != "liturgy.dismissal":  # Rules for proper days (e.g. pentecostarion.yaml) spell out their parts
         return [f"- {re.sub(r'{(tone|desig|mmdd|sunday|epistle_ref|gospel_ref|feast_matins_gospel_ref|liturgy_author)}', lambda m: str((f.get('desig_g') or f.get('desig')) if m.group(1) == 'sunday' else f.get(m.group(1)) or ''), p)}" for p in fl["parts"]]  # {tone} etc. for movable days
     if slot == "vespers.lihc.stichera":

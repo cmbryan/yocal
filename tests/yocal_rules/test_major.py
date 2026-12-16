@@ -273,8 +273,8 @@ def test_sunday_feast_parsers():
 @pytest.mark.parametrize("date,service,must,absent", [
     ("2024-09-08", "matins", ["Evlogetaria", "Prokeimenon of the feast — Menaion 09-08, Tone 4", "Luke 1:39-49,56", "4 of the Resurrection"], ["Resurrectional prokeimenon"]),
     ("2025-02-02", "matins", ["Evlogetaria", "Prokeimenon of the feast — Menaion 02-02, Tone 4", "Luke 2:25-32"], ["Resurrectional prokeimenon"]),
-    ("2024-09-07", "vespers", ["4 stichera of the Resurrection — Octoechos Tone 2", "6 stichera of the feast", "Apolytikion of the feast (twice)"], ["Incomplete"]),
-    ("2025-02-01", "vespers", ["6 stichera of the Presentation", "3 Old Testament readings"], ["Incomplete"]),
+    ("2024-09-07", "vespers", ["Verses 10–7: resurrectional stichera 1–4 — Tone 2", "Verses 6–1: stichera 1–6 of the feast", "Apolytikion of the feast (twice)"], ["Incomplete"]),
+    ("2025-02-01", "vespers", ["Verses 6–1: stichera", "of the feast — Tone 1 — Menaion 02-02", "Glory, Now: Doxastikon of the feast", "3 Old Testament readings"], ["Incomplete"]),
     ("2025-02-02", "liturgy", ["Hebrews 7:7-17 — for the feast", "Luke 2:22-40", "I will take the cup of salvation"], ["Incomplete"]),
     ("2021-08-15", "liturgy", ["Philippians 2:5-11 — for the feast", "Who art risen from the dead", "Dormition"], ["Incomplete"]),
 ])

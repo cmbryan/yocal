@@ -5,9 +5,10 @@ Precedence (parish decision): parish > GOA DCS > ANCA. DCS and ANCA wording is s
   dcs:    texts/dcs.jsonl keyed by AGES 'topic|field', found through yocal_rules.hymns.dcs_keys(id)
   anca:   texts/anca.jsonl keyed by hymn id
 Files live in the sources store (store.py: the private yocal_sources submodule). Ingest (re-running only adds/updates):
-    python -m yocal_service.texts ingest [CACHE_DIR]     # every cached DCS page + DCS corpus + parish booklets + ANCA READ and LITART files
+    python -m yocal_service.texts ingest [CACHE_DIR]     # every cached DCS page + DCS corpus + parish booklets + ANCA READ, LITART, ORTHROS and VESP/Abbr files
     python -m yocal_service.texts get HYMN_ID
     python -m yocal_service.texts verify [REPORT.md]     # issue #64: is each id's text really that hymn? (cross-source, labels)
+                                                         #   + issue #86: sources disagreeing on a hymn's tone / model melody
 """
 from __future__ import annotations
 
@@ -163,20 +164,28 @@ def put(tx: Texts, source: str, key: str, text: str, origin: str, seen: str, **m
     meta = {k: v for k, v in meta.items() if v not in (None, "")}
     if old and (old["seen"] > seen or (old["text"] == text and all(old.get(k) == v for k, v in meta.items()))):
         return
-    tx.rows[source][key] = {"key": key, "text": text, "origin": origin, "seen": seen, **meta}
+    keep = {k: old[k] for k in KEEP_META if old and k in old and k not in meta}  # a page that prints no mode/melody keeps the known ones
+    tx.rows[source][key] = {"key": key, "text": text, "origin": origin, "seen": seen, **keep, **meta}
     tx.dirty.add(source)
 
 
 _HYMN_FIELD = re.compile(r"\.(text|chapverse)$")
+KEEP_META = ("mode", "melody", "melody_en", "group")  # DCS: properties of the hymn (issue #86), kept when a later page omits them
 
 
 def ingest_dcs_page(con, html: str, date: str, origin: str) -> int:
+    """Every text of a DCS page, with the label printed before it and (issue #86) the mode and model-melody lines of its group:
+    mode (1-8), melody (Greek incipit), melody_en, group (the group's designation, e.g. 'Additional Stichera.')."""
+    from yocal_rules import melody
+    rows = dcs_page.parse(html)
+    ctx = {id(r): c for r, c in melody.dcs_context(rows)}
     n, label = 0, ""
-    for r in dcs_page.parse(html):
+    for r in rows:
         if r["kind"] in ("designation", "heading"):
             label = r["text"]  # what the page calls the text(s) that follow ("Apolytikion of the Feast. Mode 4.")
         elif r["kind"] == "text" and _HYMN_FIELD.search(r["field"]) and not r["topic"].startswith(("actors", "rubrical", "pdf", "template", "client")):
-            put(con, "dcs", f"{r['topic']}|{r['field']}", r["text"], origin, date, label=label)
+            c = ctx.get(id(r), {})
+            put(con, "dcs", f"{r['topic']}|{r['field']}", r["text"], origin, date, label=label, **{k: c.get(k) for k in KEEP_META})
             n += 1
     return n
 
@@ -256,11 +265,10 @@ def ingest(cache: str = CACHE, root: str | None = None) -> dict:
     con.rows["anca"] = {}
     stats["anca"] = dict(anca_texts.ingest(con, put, cache, _facts) + anca_texts.ingest_litart(con, put, cache, _facts))
     stats["anca_orthros"] = anca_orthros.ingest(con, put, cache)
+    stats["anca_vespers"] = dict(anca_texts.ingest_vespers(con, put, cache, _facts))
     for k, r in old.items():  # keep rows whose source file this machine does not have
-        day = re.search(r"(\d{4}-\d\d-\d\d)", r.get("origin", ""))
-        o = r.get("origin", "")
-        kind = "ORTHROS" if "ORTHROS" in o else "LITART" if "Litia and Artoklasia" in o else "READ"
-        if k not in con.rows["anca"] and not (day and os.path.exists(os.path.join(cache, f"anca-{day.group(1)}-{kind}.txt"))):
+        fn = anca_texts.origin_file(r.get("origin", ""))
+        if k not in con.rows["anca"] and not (fn and os.path.exists(os.path.join(cache, fn))):
             con.rows["anca"][k] = r
     if con.rows["anca"] != old:
         con.dirty.add("anca")
@@ -275,18 +283,12 @@ _KINDS = {"apolytikion": "apolytikion|troparion|dismissal", "troparion": "apolyt
           "hypakoe": "hypakoe", "prokeimenon": "prokeimenon|psalm", "alleluia": "alleluia|psalm", "communion": "communion|koinonikon|psalm",
           "megalynarion": "megalynarion|hymn to the theotokos", "eisodikon": "entrance|eisodikon"}
 _ALLKINDS = re.compile(r"\b(apolytikion|troparion|kontakion|hypakoe|prokeimenon|alleluia|communion|koinonikon|megalynarion|eisodikon)\b", re.I)
-_PLAGAL = {"first": 5, "second": 6, "fourth": 8}
 
 
 def mode_of(label: str):
-    """'... Mode 4.' -> 4; 'Plagal of the First Mode' -> 5; 'Grave Mode' -> 7; else None."""
-    m = re.search(r"\bPlagal (?:of the )?(First|Second|Fourth) Mode", label or "", re.I)
-    if m:
-        return _PLAGAL[m.group(1).lower()]
-    if re.search(r"\bGrave Mode", label or "", re.I):
-        return 7
-    m = re.search(r"\bMode (\d)\b", label or "")
-    return int(m.group(1)) if m else None
+    """'... Mode 4.' -> 4; 'Mode pl. 1.' / 'Plagal of the First Mode' -> 5; 'Grave Mode' -> 7; else None (yocal_rules.melody)."""
+    from yocal_rules.melody import mode_of as _mode_of
+    return _mode_of(label)
 
 
 def needed_ids(start: str = "2026-11-15", end_year: int = 2100) -> dict:
@@ -414,7 +416,8 @@ def main(argv=None):
     if a[:1] == ["ingest"]:
         print(ingest(*(a[1:2] or [CACHE])))
     elif a[:1] == ["verify"]:
-        rep = report(verify(load(), needed_ids()))
+        from . import hymn_meta
+        rep = report(verify(load(), needed_ids())) + "\n" + hymn_meta.report(hymn_meta.check())  # + tone/melody (issue #86)
         print(rep)
         if len(a) > 1:
             open(a[1], "w", encoding="utf-8").write(rep)

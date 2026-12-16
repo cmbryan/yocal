@@ -15,17 +15,18 @@ def test_dcs_festal_vespers_menaion_keys():
         + [_span(f"le.pr.me.r{r}", "leprVE.reading.text") for r in (100, 101, 40)]
         + [_span(t, "meVE.Aposticha1.text"), _span(t, "meVE.Apolytikion1.text")])
     k, _ = dcs.parse("vespers", {"ve": html})
-    assert k["vespers.lihc.stichera"] == dict(res=0, other=[6], total=6)
+    assert k["vespers.lihc.stichera"] == dict(res=0, other=[6], total=6, hymns=[f"men/11-21/lihc{i}" for i in range(1, 7)],
+                                              music={f"men/11-21/lihc{i}": (None, None) for i in range(1, 7)})
     assert k["vespers.prokeimenon"] == dict(kind="daily")
     assert k["vespers.readings"] == dict(count=3)
-    assert k["vespers.aposticha"] == dict(owner="feast")
+    assert k["vespers.aposticha"] == dict(owner="feast", hymns=["men/11-21/aposticha1"], music={"men/11-21/aposticha1": (None, None)})
     assert k["vespers.apolytikia"] == dict(saint=True)
 
 
 def test_dcs_octoechos_vespers_unaffected_by_festal_branch():
     html = _span("oc.m8.d6", "ocVE.Stichera01.text") + _span("me.m11.d21", "meVE.Stichera01.text")
     k, _ = dcs.parse("vespers", {"ve": html})
-    assert k["vespers.lihc.stichera"] == dict(res=1)
+    assert k["vespers.lihc.stichera"]["res"] == 1
 
 
 def test_anca_entrance_files_mapped_to_2026():

@@ -10,11 +10,11 @@
 # ================= Great Vespers (Saturday evening) =================
 - {id: mf.sun.ves.lihc.theotokos, slot: vespers.lihc.stichera, tier: -10,
    when: [{pred: sunday_feast_order, args: [nativity_theotokos, entrance, dormition]}],
-   fill: {res: 4, other: [6], parts: ["4 stichera of the Resurrection — Octoechos Tone {tone}", "6 stichera of the feast — Menaion {mmdd} (3 idiomela each twice for the Dormition)", "Glory, Now: doxastikon of the feast"]},
+   fill: {res: 4, other: [6], of: [feast], glory: feast, now: feast, parts: ["4 stichera of the Resurrection — Octoechos Tone {tone}", "6 stichera of the feast — Menaion {mmdd} (3 idiomela each twice for the Dormition)", "Glory, Now: doxastikon of the feast"]},
    source: typikon, locator: "Sep 8 p.66, Nov 21 p.113, Aug 15 p.457 (10 stichera: 4 Resurrection + 6 feast, Glory/Now feast)", status: explicit}
 - {id: mf.sun.ves.lihc.presentation, slot: vespers.lihc.stichera, tier: -10,
    when: [{pred: sunday_feast_order, args: [presentation]}],
-   fill: {res: 4, other: [6], parts: ["4 stichera of the Resurrection — Octoechos Tone {tone}", "6 stichera of the Presentation — Menaion {mmdd}", "Glory, Now: doxastikon of the feast"]},
+   fill: {res: 4, other: [6], of: [feast], glory: feast, now: feast, parts: ["4 stichera of the Resurrection — Octoechos Tone {tone}", "6 stichera of the Presentation — Menaion {mmdd}", "Glory, Now: doxastikon of the feast"]},
    source: anca, locator: "inferred: 4R+6 as the Typikon's own Theotokos-feast Sunday pattern (Sep 8 p.66, Nov 21 p.113, Aug 15 p.457) and the Presentation's Matins praises (p.219)", status: inferred,
    evidence: "ANCA Great Vespers 2020-02-01 and 2025-02-01: 4 Resurrection + 6 feast verses; Violakis §7 groups the Meeting with the Theotokos feasts (4R+6); #42 research",
    conflict: {with: ["Typikon Feb 2 p.218 (Sunday order: 6 Resurrection + 4 Presentation + Glory)"], status: accepted,
@@ -37,7 +37,7 @@
               note: "Accepted, class-scoped (same class as #39's evlogetaria): explained, non-blocking. Same class as the weekday conflict mf.ves.litia: the Typikon puts the Litia of the feast in the Midnight Service; ANCA prints it at Great Vespers as a parish option. Project default: follow ANCA."}}
 - {id: mf.sun.ves.aposticha, slot: vespers.aposticha, tier: -10,
    when: [{pred: sunday_feast_order, args: [nativity_theotokos, presentation, entrance, dormition]}],
-   fill: {owner: resurrection, parts: ["Aposticha: stichera of the Resurrection — Octoechos Tone {tone}", "Glory, Now: of the feast — Menaion {mmdd}"]},
+   fill: {owner: resurrection, glory: feast, parts: ["Aposticha: stichera of the Resurrection — Octoechos Tone {tone}", "Glory, Now: of the feast — Menaion {mmdd}"]},
    source: typikon, locator: "Sep 8 p.66-67, Feb 2 p.218, Nov 21 p.113, Aug 15 p.457 (Resurrection stichera; Glory, Now for the feast)", status: explicit}
 
 # ================= Matins =================

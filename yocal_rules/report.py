@@ -12,8 +12,14 @@ SYM = {"match": "✔ match", "diff": "✘ DIFF", "not_in_key": "— not in key",
 def _attrs(d):
     if not d:
         return "—"
-    return ", ".join(f"{k}={v}" for k, v in d.items() if k != "saint_labels") + (
+    return ", ".join(f"{k}={v}" for k, v in d.items() if k not in ("saint_labels", "music")) + (
         f" [{'; '.join(d['saint_labels'])}]" if d.get("saint_labels") else "")
+
+
+def hymns_with_conflicts(slot, res, facts) -> list:
+    """The slot's hymns whose sources disagree on tone or melody (yocal_rules.melody conflicts)."""
+    from .hymns import for_slot
+    return list({h.id: h for h in (for_slot(slot, res, facts) or []) if h.meta.get("music_conflicts")}.values())
 
 
 def _fill(res):
@@ -77,6 +83,10 @@ def supplement(r) -> str:
                 notes.append(f"{name} {c.cls}: {'; '.join(c.details)}")
             if c and c.state == "key_only":
                 notes.append(f"{name} has {_attrs(c.key)} but there is no Rule")
+            if c and c.music:  # tone / model melody (issue #86): non-blocking
+                notes.append(f"{name} tone/melody (non-blocking): {'; '.join(c.music)}")
+        for h in hymns_with_conflicts(slot, res, r.facts):
+            notes.append(f"sources disagree on `{h.id}`: {'; '.join(h.meta['music_conflicts'])}")
         if res.status == "missing":
             notes.append(f"no Rule resolved ({_cite(res)})")
         if res.status == "inferred":

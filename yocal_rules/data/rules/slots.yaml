@@ -1,5 +1,5 @@
 # slot catalogue: ordered per service = audit denominator. attrs = what a Rule emits / a key exposes.
-vespers.lihc.stichera:   {service: vespers, label: "Lord, I have cried: stichera", attrs: [res, other]}
+vespers.lihc.stichera:   {service: vespers, label: "Lord, I have cried: stichera", attrs: [res, other, of, glory, now]}
 vespers.prokeimenon:     {service: vespers, label: "Prokeimenon", attrs: [kind, tone]}
 vespers.apolytikia:      {service: vespers, label: "Apolytikia", attrs: [res_tone, saint]}
 matins.apolytikia:       {service: matins, label: "Apolytikia (God is the Lord)", attrs: [res_tone, saint]}
@@ -22,7 +22,7 @@ liturgy.dismissal_phrase: {service: liturgy, label: "Dismissal: characteristic p
 # Major feasts (work package I): feast-only slots, built only when the fact named by `only` is true; `after` places the slot in the document
 vespers.readings:      {service: vespers, label: "Old Testament readings", attrs: [count], only: major_feast_slots, after: vespers.prokeimenon}
 vespers.litia:         {service: vespers, label: "Litia and Artoklasia", attrs: [litia], only: major_feast_slots, after: vespers.readings}
-vespers.aposticha:     {service: vespers, label: "Aposticha", attrs: [owner], only: major_feast_slots, after: vespers.litia}
+vespers.aposticha:     {service: vespers, label: "Aposticha", attrs: [owner, count, glory, now], only: major_feast_slots, after: vespers.litia}
 matins.megalynarion:   {service: matins, label: "Ode 9: “More honorable” or the feast's 9th ode", attrs: [kind, of], after: matins.kontakion}
 matins.synaxarion:     {service: matins, label: "Synaxarion (plain reading)", attrs: [kind], after: matins.kontakion}
 matins.exapostilaria:  {service: matins, label: "Exaposteilaria", attrs: [kind], after: matins.megalynarion}
