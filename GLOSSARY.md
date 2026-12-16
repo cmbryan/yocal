@@ -75,3 +75,17 @@ _Avoid_: Great saint in Rules or output
 **Source conflict**:
 An explicit Rule whose cited Source disagrees with the Answer key (ANCA). The Rule follows the higher-authority Source (Typikon) and carries the conflict's evidence. Status is `open` (unresolved, blocking), `accepted` (explained, e.g. as parish practice, non-blocking) or `misreading` (no real disagreement). Distinct from a Divergence log entry (known anomaly of the key) and a UK divergence (deliberate).
 _Avoid_: Rule error, mismatch
+
+## byz_transcriber
+
+**Glyph**:
+One printed notation shape recognised on a scan page, with its position in reading order and a confidence. Identified by its printed shape, not by Neanes' meaning for it.
+_Avoid_: Symbol, neume (alone), detection
+
+**Neume Group**:
+A base Glyph together with the marks attached to it (time, gorgon, qualitative, fthora, ison); becomes one element in the Neanes file. Martyriai, mode keys and rests are Neume Groups of their own.
+_Avoid_: Composite, note
+
+**Flag**:
+A marker on a Neume Group that it needs checking in Neanes, with a reason: low confidence, ambiguous attachment, or a Glyph combination with no Neanes equivalent.
+_Avoid_: Warning, error
