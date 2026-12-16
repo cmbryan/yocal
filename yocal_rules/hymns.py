@@ -457,7 +457,8 @@ SLOTS = {"vespers.litia": litia, "matins.hypakoe": lambda fill, f: hypakoe({**f,
          "liturgy.alleluia": alleluia, "liturgy.communion": communion,
          "matins.apolytikia": matins_apolytikia, "matins.prokeimenon": matins_prokeimenon, "matins.kontakion": matins_kontakion,
          "matins.praises": matins_praises, "matins.canon": matins_canon, "matins.megalynarion": matins_megalynarion,
-         "matins.exapostilaria": matins_exapostilaria, "matins.synaxarion": matins_synaxarion}
+         "matins.exapostilaria": matins_exapostilaria, "matins.synaxarion": matins_synaxarion,
+         "vespers.apolytikia": apolytikia}
 
 
 def for_slot(slot: str, res, f: dict) -> list | None:
