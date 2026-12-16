@@ -28,7 +28,8 @@ section h3{font-size:1.15em;color:var(--accent);margin:.7em 0 .3em;border-bottom
 .l{display:grid;grid-template-columns:5.2em 1fr;gap:0 10px;margin:.35em 0}
 .r{font:600 .62em system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;padding-top:.55em;text-align:right}
 .r.Choir,.r.All,.r.People{color:var(--choir)}.r.Priest{color:var(--priest)}.r.Deacon{color:var(--deacon)}.r.Reader{color:var(--reader)}
-.t.Choir,.t.All{font-weight:500}
+.t.Choir,.t.All{font-weight:500}.t{white-space:pre-line}.t.People{font-weight:700}
+.hd{font-size:.95em;color:var(--accent);margin:.9em 0 .2em calc(5.2em + 10px)}[hidden]{display:none!important}
 .src.pend,.pend{color:var(--warnfg)}.sea{border-left:3px solid var(--accent);padding-left:8px}.seatag{color:var(--accent);font:600 .7em system-ui,sans-serif;text-transform:uppercase;margin:.6em 0 0 calc(5.2em + 10px)}.pet{margin:.15em 0}.rub{color:var(--muted);font-style:italic;font-size:.82em;margin:.5em 0 .5em calc(5.2em + 10px)}
 details.silent,details.seasonal{margin:.5em 0 .5em calc(5.2em + 10px);color:var(--muted);font-size:.85em}details summary{cursor:pointer;font:14px system-ui,sans-serif}
 .var{border-left:4px solid var(--accent);padding-left:12px;margin:.8em 0}
@@ -46,7 +47,7 @@ details.silent,details.seasonal{margin:.5em 0 .5em calc(5.2em + 10px);color:var(
 .pages img{width:100%;max-width:1000px;display:block;margin:6px 0;background:#fff;border:1px solid var(--line);border-radius:6px}
 .srcl{font:12px system-ui,sans-serif;color:var(--muted)}.srcl a{color:var(--muted)}
 #msg{padding:40px 0;text-align:center;color:var(--muted);font:16px system-ui,sans-serif}
-@media (max-width:820px){nav{display:none}.l{grid-template-columns:4em 1fr}.rub,details.seasonal{margin-left:calc(4em + 10px)}}
+@media (max-width:820px){nav{display:none}.l{grid-template-columns:4em 1fr}.rub,.hd,details.seasonal{margin-left:calc(4em + 10px)}}
 @media print{header,nav{display:none}}
 </style>
 </head>
@@ -54,6 +55,7 @@ details.silent,details.seasonal{margin:.5em 0 .5em calc(5.2em + 10px);color:var(
 <header>
   <h1>Chant Stand</h1>
   <label>Service <select id="service"></select></label>
+  <label id="formw" hidden title="Typika: church form (prokeimenon, alleluia, Gospel responses) or home form (the parish web page as is)">Form <select id="form"></select></label>
   <button id="prev" title="Previous service day">◀</button>
   <input type="date" id="date" aria-label="Date">
   <button id="next" title="Next service day">▶</button>
@@ -72,11 +74,17 @@ const th=store.get('theme','');if(th)document.documentElement.dataset.theme=th;
 $('#theme').onclick=()=>{const d=document.documentElement,cur=d.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');d.dataset.theme=cur==='dark'?'light':'dark';store.set('theme',d.dataset.theme)};
 const iso=d=>d.toISOString().slice(0,10), addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
 const qs=new URLSearchParams(location.search);
-let state={date:qs.get('date')||'',service:qs.get('service')||'liturgy'};
+let state={date:qs.get('date')||'',service:qs.get('service')||'liturgy',form:qs.get('form')||''};
+let forms={};  // service id -> its forms (first = default); only the Typika has two
+const formFor=sv=>{const f=forms[sv]||[];if(!f.length)return '';const want=sv===state.service&&state.form||store.get('form:'+sv,'');return f.includes(want)?want:f[0]};
+function showForm(){const f=forms[state.service]||[],w=$('#formw'),sel=$('#form');w.hidden=f.length<2;state.form=formFor(state.service);
+  sel.replaceChildren(...f.map(x=>new Option(x[0].toUpperCase()+x.slice(1),x)));sel.value=state.form}
 async function api(u,o){const r=await fetch(u,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||r.statusText),{data:j});return j}
 async function init(){
-  const sv=await api('/api/services');const sel=$('#service');sv.forEach(s=>sel.append(new Option(s.title,s.id)));sel.value=state.service;
-  sel.onchange=()=>{state.service=sel.value;step('next',true)};
+  const sv=await api('/api/services');const sel=$('#service');sv.forEach(s=>{sel.append(new Option(s.title,s.id));forms[s.id]=s.forms||[]});sel.value=state.service;
+  showForm();
+  sel.onchange=()=>{state.service=sel.value;state.form='';showForm();step('next',true)};
+  $('#form').onchange=e=>{state.form=e.target.value;store.set('form:'+state.service,state.form);load(true)};
   $('#date').onchange=e=>{state.date=e.target.value;load()};
   $('#prev').onclick=()=>step('prev');
   $('#next').onclick=()=>step('next');
@@ -91,12 +99,13 @@ async function step(dir,include){
   if(r){state.date=r.date;load()}
 }
 async function load(keepScroll){
-  $('#date').value=state.date;history.replaceState(null,'',`?service=${state.service}&date=${state.date}`);
+  const fq=state.form?`&form=${state.form}`:'';
+  $('#date').value=state.date;history.replaceState(null,'',`?service=${state.service}&date=${state.date}${fq}`);
   const y=scrollY;const main=$('#main');if(!keepScroll)main.replaceChildren(el('div',null,null)),main.firstChild.id='msg',main.firstChild.textContent='Assembling service…';
-  try{render(await api(`/api/service?service=${state.service}&date=${state.date}`));if(keepScroll)scrollTo(0,y)}
+  try{render(await api(`/api/service?service=${state.service}&date=${state.date}${fq}`));if(keepScroll)scrollTo(0,y)}
   catch(e){main.replaceChildren(el('div','note',e.message));if(e.data&&e.data.nearest_date){const b=el('button',null,'Go to '+e.data.nearest_date);b.onclick=()=>{state.date=e.data.nearest_date;load()};main.append(b)}$('#toc').replaceChildren()}
 }
-const srcName={dcs:'GOA DCS',anca:'ANCA',pdf:'parish booklet','pdf+anca':'parish booklet + ANCA',inferred:'inferred',engine:'rules',gap:'gap',parish:'parish translation',yocal:'yocal database',dcs_text:'text from GOA Digital Chant Stand (verify)',anca_pending:'ANCA text – parish translation pending',dcs_pending:'GOA DCS text – parish translation pending','pdf+rules':'parish booklet + rules'};
+const srcName={dcs:'GOA DCS',anca:'ANCA',pdf:'parish booklet','pdf+anca':'parish booklet + ANCA',inferred:'inferred',engine:'rules',gap:'gap',parish:'parish translation',yocal:'yocal database',dcs_text:'text from GOA Digital Chant Stand (verify)',anca_pending:'ANCA text – parish translation pending',dcs_pending:'GOA DCS text – parish translation pending','pdf+rules':'parish booklet + rules',typika:'parish Typika'};
 function para(role,text){const d=el('div','l'),t=el('div','t '+role);const parts=text.split(/(?<=let us pray to the Lord\.)\s+/);parts.forEach((x,i)=>{if(i)t.append(el('div','pet',''));t.lastChild&&i?t.lastChild.textContent=x:t.append(document.createTextNode(x))});if(parts.length>1){t.replaceChildren(...parts.map(x=>el('div','pet',x)))}d.append(el('div','r '+role,role),t);return d}
 let lastSea=null;
 function renderBlock(b,sec){
@@ -105,6 +114,7 @@ function renderBlock(b,sec){
 function renderBlock0(b,sec){
   if(b.t==='line'){if(/^\[Silently/.test(b.text)){const d=el('details','silent');d.append(el('summary',null,"Priest's silent prayer (tap to expand)"),para(b.role,b.text));return d}return para(b.role,b.text)}
   if(b.t==='rubric')return el('div','rub',b.text);
+  if(b.t==='heading')return el('h4','hd',b.text);
   if(b.t==='seasonal'){const d=el('details','seasonal');d.append(el('summary',null,'Seasonal rubric (tap to expand)'));b.blocks.forEach(x=>d.append(renderBlock(x)));return d}
   if(b.t==='variable'){
     const v=el('div','var');if(b.caption&&b.caption.length)v.append(el('div','cap',b.caption.join(' · ')));
@@ -137,12 +147,18 @@ function render(d){
   document.title=`${d.service_title} ${d.date}`;
   const main=$('#main'),toc=$('#toc');main.replaceChildren();toc.replaceChildren();
   const day=el('div','day');day.append(el('h2',null,`${d.service_title} – ${d.weekday} ${d.date}`),el('div','sub',d.heading+(d.gospel_designation?' · '+d.gospel_designation:'')));
-  if(d.commemorations.length)day.append(el('div','sub','Also: '+d.commemorations.join('; ')));
+  if(d.forms&&d.forms.length>1){  // Typika: the parish sheet's header
+    const today=[d.principal,...d.commemorations].filter(Boolean);
+    if(today.length)day.append(el('div','sub','Today we commemorate: '+today.join('; ')));
+    if(d.uk_commemorations)day.append(el('div','sub','British Isles and Ireland: '+d.uk_commemorations));
+    day.append(el('div','sub',d.form==='home'?'Home form: the Epistle and Gospel are said; no Prokeimenon or Alleluia.':'Church form: with the Prokeimenon, the Alleluia and the Gospel responses.'));
+  }else if(d.commemorations.length)day.append(el('div','sub','Also: '+d.commemorations.join('; ')));
   (d.notes||[]).forEach(n=>day.append(el('div','note',n)));
   if((d.translations_pending||[]).length)day.append(el('div','note','Parish translation pending for: '+[...new Set(d.translations_pending.map(x=>x.heading))].join('; ')+' (GOA DCS / ANCA wording shown meanwhile).'));
   main.append(day);
   if(!d.complete)main.append(el('div','note','Rules incomplete for this date ('+d.incomplete_reasons.join('; ')+'). Variable parts marked below may be missing or guessed.'));
   if(!d.sections.length)renderEngine(d,main,toc);
+  $('#dl').hidden=!d.sections.some(s=>s.music.length);  // no scores for this service (e.g. the Typika): nothing to download
   d.sections.forEach(s=>{
     const sec=el('section');sec.id='s-'+s.id;sec.append(el('h3',null,s.title));
     const body=s.optional?Object.assign(el('details'),{}):sec;if(s.optional){body.append(el('summary',null,'Optional – tap to expand'));sec.append(body)}

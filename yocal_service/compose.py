@@ -1,4 +1,5 @@
-"""Compose one service for a date: parish PDF template + Rules -> hymn ids -> saved texts (texts.py) + music.
+"""Compose one service for a date: parish template (choir PDF; Typika web page) + Rules -> hymn ids -> saved texts (texts.py) + music.
+The Typika takes the Liturgy's Rules resolution (RULES_SERVICE) and has two forms (FORMS).
 
 The Rules alone decide which hymn goes where (yocal_rules.hymns). ANCA/DCS pages are only text/music sources (saved once,
 by hymn id) and answer keys. Festal antiphons / entrance hymn / trisagion / megalynarion: Rules too (festal_hymns).
@@ -12,9 +13,15 @@ import re
 from . import anca_read, db, music, template, texts
 from yocal_rules import anca as rules_anca, assemble, calfacts, hymns, render
 
-SERVICES = {"vespers": "Great Vespers", "matins": "Matins", "liturgy": "Divine Liturgy", "agape": "Agape Vespers"}
+SERVICES = {"vespers": "Great Vespers", "matins": "Matins", "liturgy": "Divine Liturgy", "typika": "Typika", "agape": "Agape Vespers"}
 DCS_PAGE = {"vespers": "ve"}  # DCS service page read for music (and dcs_text); default the Liturgy page "li"
 ANCA_KIND = {"vespers": "VESP"}  # ANCA document whose links are music candidates; default "READ"
+RULES_SERVICE = {"typika": "liturgy"}  # the Typika has no Rules of its own: same dates and variable parts as the Liturgy
+FORMS = {"typika": ("church", "home")}  # first = default. church: prokeimenon/alleluia/Gospel responses (parish sheet); home: the web page as is
+
+
+def rules_service(service: str) -> str:
+    return RULES_SERVICE.get(service, service)
 
 
 # ------------------------------------------------------------------ day texts
@@ -131,8 +138,9 @@ def hymn_paras(h: hymns.Hymn, t: dict | None, role: str = "Choir") -> list:
     return [mk(role, p, h.label if i == 0 else None) for i, p in enumerate(ps)]
 
 
-def slot_paras(ctx: dict, slot: str, pick=None) -> list:
-    """Paragraphs for the hymns the Rules give a rules-engine slot; a gap paragraph if the Rule names no hymns yet."""
+def slot_paras(ctx: dict, slot: str, pick=None, as_paras=None) -> list:
+    """Paragraphs for the hymns the Rules give a rules-engine slot; a gap paragraph if the Rule names no hymns yet.
+    as_paras(h, t) -> paragraphs (default hymn_paras)."""
     hs = ctx["hymns"].get(slot)
     if hs is None:
         return []
@@ -142,7 +150,7 @@ def slot_paras(ctx: dict, slot: str, pick=None) -> list:
         t = texts.get(ctx["con"], h.id, ctx["parish"])
         if t and t["pending"] and all(p["key"] != h.id for p in ctx["pending"]):
             ctx["pending"].append({"section": slot, "key": h.id, "heading": h.label, "source": t["source"]})
-        out += hymn_paras(h, t)
+        out += (as_paras or hymn_paras)(h, t)
     return out
 
 
@@ -296,6 +304,70 @@ def _rules_slot(slot: str):
 VESPERS_RESOLVERS = {s: _rules_slot(s) for s in ("vespers.kathisma", "vespers.lihc.stichera", "vespers.prokeimenon", "vespers.readings",
                                                  "vespers.litia", "vespers.aposticha", "vespers.apolytikia")}
 
+
+# ------------------------------------------------------------------ Typika: the Liturgy's variable parts, said by a Reader (no clergy)
+GLORY_TO_YOU = "Glory to you, Lord, glory to you."
+_LAY = {"Choir": "People", "Deacon": "Reader", "Priest": "Reader"}  # the Typika has no clergy; the people answer
+
+
+def lay_roles(paras: list) -> list:
+    return [{**p, "role": _LAY.get(p["role"], p["role"])} for p in paras]
+
+
+def _halves(t: str) -> tuple:
+    """Refrain -> (first half, second half), split at the punctuation nearest its middle (else the middle word)."""
+    t = t.strip()
+    cuts = [m.end() for m in re.finditer(r"[,;:]\s", t)] or [m.start() for m in re.finditer(r"\s", t)]
+    if not cuts:
+        return t, ""
+    c = min(cuts, key=lambda i: abs(i - len(t) / 2))
+    return t[:c].strip().rstrip(",;:"), t[c:].strip()
+
+
+def typika_prokeimenon_paras(h: hymns.Hymn, t: dict | None) -> list:
+    """As the parish sheet: Reader announces it; refrain (Reader, People), verse(s), refrain; then 'first half …' / '… second half'.
+    The tone is announced only when the hymn id carries it (a feast's prokeimenon need not be in the tone of the week)."""
+    if not t:
+        return hymn_paras(h, t)
+    src = SRC[t["source"]]
+    mk = lambda r, text, head=None: {"role": r, "text": text, "source": src, "credit": t["credit"], "hymn": h.id, **({"heading": head} if head else {})}
+    refrain, verses = t["parts"][0], t["parts"][1:]
+    out = [{"role": "Reader", "text": f"The Prokeimenon{f' in Tone {h.tone}' if h.tone else ''}.", "source": "typika", "heading": h.label},
+           mk("Reader", refrain), mk("People", refrain)]
+    for v in verses:
+        out += [mk("Reader", v), mk("People", refrain)]
+    a, b = _halves(refrain)
+    return out + ([mk("Reader", f"{a} …"), mk("People", f"… {b}")] if b else [])
+
+
+def t_prokeimenon(day, f, ctx, **_):
+    return slot_paras(ctx, "liturgy.prokeimenon", as_paras=typika_prokeimenon_paras)
+
+
+def t_epistle_intro(day, f, ctx, **_):
+    return [{**p, "text": re.sub(r"! \[", ". [", p["text"])} for p in v_epistle_intro(day, f)]
+
+
+def t_gospel_intro(day, f, ctx, **_):
+    ps = lay_roles(v_gospel_intro(day, f))
+    return ps + ([_P("People", GLORY_TO_YOU, "typika")] if ps and ctx.get("form") == "church" else [])
+
+
+def t_gospel(day, f, ctx, **_):
+    ps = lay_roles(v_gospel(day, f))
+    return ps + ([_P("People", GLORY_TO_YOU, "typika")] if ps and ctx.get("form") == "church" else [])
+
+
+TYPIKA_RESOLVERS = {
+    "prokeimenon": t_prokeimenon, "epistle_intro": t_epistle_intro, "gospel_intro": t_gospel_intro, "gospel": t_gospel,
+    "alleluia": lambda d, f, ctx, **k: lay_roles(v_alleluia(d, f, ctx)),
+    # the page has the kontakion and apolytikia in normal type: the Reader's
+    "kontakion": lambda d, f, ctx, **k: slot_paras(ctx, "liturgy.kontakion", as_paras=lambda h, t: hymn_paras(h, t, "Reader")),
+    "apolytikia": lambda d, f, ctx, **k: slot_paras(ctx, "liturgy.apolytikia", as_paras=lambda h, t: hymn_paras(h, t, "Reader")),
+}
+TYPIKA_SLOTS = ("liturgy.apolytikia", "liturgy.kontakion", "liturgy.prokeimenon", "liturgy.epistle", "liturgy.alleluia", "liturgy.gospel",
+                "liturgy.megalynarion")  # the Liturgy slots the Typika uses (never antiphons / entrance hymn / trisagion / communion / dismissal)
+
 RESOLVERS = {
     **MATINS_RESOLVERS, **VESPERS_RESOLVERS, "res_apolytikion": v_res_apolytikion, "apolytikia": v_apolytikia, "kontakion": v_kontakion, "prokeimenon": v_prokeimenon,
     "epistle_intro": v_epistle_intro, "epistle": v_epistle, "alleluia": v_alleluia, "gospel_intro": v_gospel_intro, "gospel": v_gospel,
@@ -414,6 +486,8 @@ def festal_hymns(ctx: dict, sec_id: str, blocks: list, cfgs: list, captions: dic
             hs = [h for h in hs if h.meta.get("n") == c["n"]]
         if c.get("meta"):  # e.g. {kind: feast_ode9}: only for the Rule's fill of that kind
             hs = [h for h in hs if all(h.meta.get(k) == v for k, v in c["meta"].items())]
+        if c.get("except"):  # hymn ids this service never places (the Typika: St Basil's megalynarion, no Liturgy being served)
+            hs = [h for h in hs if not re.search(c["except"], h.id)]
         if not hs:
             continue
         dropped = [b for b in blocks if any(_bmatch(b, m) for m in c.get("drop", []))]
@@ -477,31 +551,43 @@ def inline_seasonal(b: dict) -> list:
     return bs
 
 
-def compose(date: dt.date, service: str = "liturgy", db_path: str | None = None, offline: bool = False, fetch_music: bool = True) -> dict:
+def compose(date: dt.date, service: str = "liturgy", db_path: str | None = None, offline: bool = False, fetch_music: bool = True,
+            form: str | None = None) -> dict:
+    """form: the Typika's church (default) | home form; ignored by services with one form."""
     if service not in SERVICES:
         raise ValueError(f"service {service!r} not supported yet; available: {', '.join(SERVICES)}")
-    result = assemble.build(service, date, calfacts.DEFAULT_DB)  # raises OutOfScope for dates this service is not served
-    built = template.available(service)  # services with an extracted booklet text template; the others show the engine only
+    forms = FORMS.get(service)
+    if forms:
+        form = form or forms[0]
+        if form not in forms:
+            raise ValueError(f"form {form!r} not available for {service}: choose from {', '.join(forms)}")
+    else:
+        form = None
+    result = assemble.build(rules_service(service), date, calfacts.DEFAULT_DB)  # raises OutOfScope for dates this service is not served
+    built = template.available(service)  # services with an extracted text template; the others show the engine only
     tpl = template.load(service) if built else {"sections": [], "source": ""}
     f = result.facts
-    engine = {s: {"label": m["label"], "status": x.status, "lines": render.describe(s, x, f), "fill": x.fill, "rule": (x.rule or {}).get("id")} for s, m, x in result.slots}
-    day = Day(date, offline, DCS_PAGE.get(service, "li"))
+    slots = [(s, m, x) for s, m, x in result.slots if service != "typika" or s in TYPIKA_SLOTS]
+    engine = {s: {"label": m["label"], "status": x.status, "lines": render.describe(s, x, f), "fill": x.fill, "rule": (x.rule or {}).get("id")} for s, m, x in slots}
+    pages = any(s.get("music") or s.get("dcs_text") for s in tpl["sections"])
+    day = Day(date, offline, DCS_PAGE.get(service, "li")) if pages else None  # the date's ANCA/DCS pages: only for music and dcs_text (none in the Typika)
     con = db.connect(db_path)
     ctx = dict(f)
     seasonal, pending = [], []
-    res = {s: x for s, _, x in result.slots}
-    hctx = {"con": texts.load(), "parish": texts.parish_texts(), "pending": pending,
+    res = {s: x for s, _, x in slots}
+    hctx = {"con": texts.load(), "parish": texts.parish_texts(), "pending": pending, "form": form,
             "hymns": {s: hymns.for_slot(s, x, f) for s, x in res.items()},
             "dismissal": hymns.dismissal(res.get("liturgy.dismissal"), res.get("liturgy.dismissal_phrase"), f)}
     hymn_cfgs = template.festal_cfgs(service)
+    resolvers = {**RESOLVERS, **TYPIKA_RESOLVERS} if service == "typika" else RESOLVERS
     captions = {s: [c.lstrip("- ").strip() for c in e["lines"]] for s, e in engine.items()}
     sections = []
     for sec in tpl["sections"]:
-        if sec.get("exclude") or not slot_shown(sec, res):  # feast-only part the Rules do not appoint today
+        if sec.get("exclude") or sec.get("form", form) != form or not slot_shown(sec, res):  # other form, or a feast-only part not appointed today
             continue
         blocks = []
         for b in sec["blocks"]:
-            if b["t"] != "seasonal" and not block_shown(b, ctx, res):
+            if b.get("form", form) != form or (b["t"] != "seasonal" and not block_shown(b, ctx, res)):
                 continue
             if b["t"] == "seasonal" and b.get("when"):
                 ok = applies(b["when"], ctx)
@@ -512,13 +598,15 @@ def compose(date: dt.date, service: str = "liturgy", db_path: str | None = None,
             if b["t"] != "slot":
                 blocks.append(b)
                 continue
-            fn = RESOLVERS.get(b["slot"])
+            fn = resolvers.get(b["slot"])
             paras = fn(day, f, ctx=hctx, engine=engine, template_text=b.get("template", "")) if fn else []
             cap = [c.lstrip("- ").strip() for c in engine.get(ENGINE_SLOT.get(b["slot"], ""), {}).get("lines", [])]
             if not cap and not paras:
                 cap = ["No Rule decides this part yet."]
             blocks.append({"t": "variable", "slot": b["slot"], "caption": cap, "paragraphs": paras, "missing": not paras})
         blocks = festal_hymns(hctx, sec["id"], blocks, hymn_cfgs, captions)
+        if service == "typika":
+            blocks = [{**b, "paragraphs": lay_roles(b["paragraphs"])} if b["t"] == "variable" else b for b in blocks]
         if sec.get("dcs_text") and sum(b["t"] == "line" for b in blocks) < 3:
             rx = re.compile(sec["dcs_text"], re.I)
             grab, on = [], False
@@ -540,5 +628,8 @@ def compose(date: dt.date, service: str = "liturgy", db_path: str | None = None,
         "engine": engine, "sections": sections, "seasonal": seasonal, "translations_pending": pending,
         "hymns": {s: [{"id": h.id, "label": h.label} for h in hs] for s, hs in hctx["hymns"].items() if hs}, "liturgy_author": f.get("liturgy_author"),
         "notes": ([f"Full text for {SERVICES[service]} is not built yet: showing the rules resolution (engine) only."] if not built else []) + ([f"Liturgy of St. {f['liturgy_author']}: the booklet text is St. John Chrysostom's. The priest's prayers differ; the Cherubic Hymn and the rest of the choir text are unchanged (Typikon, general rules IX)."] if f.get("liturgy_author") == "Basil the Great" and service == "liturgy" else []),
-        "sources": {"template": "Parish choir booklet (PDF)", "variable_text": "Rules -> hymn ids -> saved texts (parish, else GOA DCS / ANCA wording pending a parish translation)", "music": "ANCA service-text links, GOA Digital Chant Stand"},
+        "form": form, "forms": list(forms or []), "rules_service": rules_service(service),
+        "sources": {"template": "Parish Typika web page (yorkorthodox.org)" if service == "typika" else "Parish choir booklet (PDF)",
+                    "variable_text": "Rules -> hymn ids -> saved texts (parish, else GOA DCS / ANCA wording pending a parish translation)",
+                    "music": "ANCA service-text links, GOA Digital Chant Stand"},
     }

@@ -34,7 +34,7 @@ def create_app() -> Flask:
 
     @app.get("/api/services")
     def services():
-        return jsonify([{"id": k, "title": v} for k, v in compose.SERVICES.items()])
+        return jsonify([{"id": k, "title": v, "forms": list(compose.FORMS.get(k, ()))} for k, v in compose.SERVICES.items()])
 
     @app.get("/api/adjacent")
     def adjacent():
@@ -59,11 +59,15 @@ def create_app() -> Flask:
 
     @app.get("/api/service")
     def service():
-        """The assembled service. ?date=YYYY-MM-DD (default: next Sunday) &service=liturgy &offline=1 &music=1 (also download scores)."""
+        """The assembled service. ?date=YYYY-MM-DD (default: next Sunday) &service=liturgy &offline=1 &music=1 (also download scores)
+        &form=church|home (Typika; default church)."""
         sid = request.args.get("service", "liturgy")
         d = _date()
+        form = request.args.get("form") or None
+        if form and form not in compose.FORMS.get(sid, ()):
+            return jsonify(error=f"form {form!r} not available for {sid}"), 400
         try:
-            return jsonify(compose.compose(d, sid, offline=request.args.get("offline") == "1", fetch_music=request.args.get("music") == "1"))
+            return jsonify(compose.compose(d, sid, offline=request.args.get("offline") == "1", fetch_music=request.args.get("music") == "1", form=form))
         except ValueError as e:
             return jsonify(error=str(e)), 404
         except assemble.OutOfScope as e:
@@ -130,7 +134,7 @@ def create_app() -> Flask:
 
 def in_scope(sid: str, d: dt.date) -> bool:
     try:
-        assemble.check_scope(sid, d)
+        assemble.check_scope(compose.rules_service(sid), d)
         return True
     except assemble.OutOfScope:
         return False

@@ -1,6 +1,6 @@
 # yocal_service: chant-stand web app
 
-Full Great Vespers, Matins and Divine Liturgy for a chosen date: parish booklet text + `yocal_rules` determinations + day texts (ANCA, GOA DCS) + music, as a web page for the stand and a JSON API. A service whose booklet template is not extracted on this machine (and Agape Vespers, which has none) shows the rules resolution (engine) only.
+Full Great Vespers, Matins, Divine Liturgy and Typika for a chosen date: parish text + `yocal_rules` determinations + day texts (ANCA, GOA DCS) + music, as a web page for the stand and a JSON API. A service whose text template is not extracted on this machine (and Agape Vespers, which has none) shows the rules resolution (engine) only.
 
 ## Run
 ```
@@ -14,7 +14,7 @@ Open `http://HOST:5055/`. Before Sunday press **⬇ Music** (or `POST /api/prefe
 
 ## API
 - `GET /api/services`, `GET /api/sundays?n=12`
-- `GET /api/service?date=YYYY-MM-DD&service=liturgy[&offline=1][&music=1]` -> sections/blocks/variable parts/music refs (422 + `nearest_sunday` if not a Sunday)
+- `GET /api/service?date=YYYY-MM-DD&service=liturgy[&offline=1][&music=1]` -> sections/blocks/variable parts/music refs (422 + `nearest_date` if not served that day); Typika: `&form=church|home` (default church, echoed as `form`)
 - `POST /api/prefetch?date=...[&all=1]` download scores into the cache
 - `GET /api/music/<id>[/file|/pages|/page/N.png]` cached asset (lazy fetch)
 
@@ -29,6 +29,16 @@ Open `http://HOST:5055/`. Before Sunday press **⬇ Music** (or `POST /api/prefe
 - Local cache `db/yocal/YOCal_Music.db` (`YOCAL_MUSIC_DB`): asset ids, per-date refs, rendered PNG pages only. Safe to delete; rebuilt from `music/index.jsonl`.
 - Checking: `yocal_rules` compares each slot's hymn ids with the ids a DCS page prints (`dcs.hymn_ids`, `hymns.id_from_dcs`); differences are listed in the supplement (DCS diffs are non-blocking, review them).
 - Still page-driven (transitional, to be replaced by Rules): the DCS text of sections the booklet prints as music only (`dcs_text`), and music (`music.py`, matched per date; `hymn_music` is the per-hymn table it moves to). `tests/yocal_service/test_service.py::test_rule_slots_do_not_depend_on_anca_or_dcs` guards the converted slots.
+
+## Typika
+Sunday reader's service without a priest (service `typika`). No Rules of its own: same dates and variable parts as the Liturgy (`compose.RULES_SERVICE`; `assemble.build("liturgy", …)`); only the Liturgy slots it uses are shown (`TYPIKA_SLOTS`).
+- Template: the parish page "Typika for use by the Laity at home", regenerated weekly with that week's variables: `python -m yocal_service.build_template https://yorkorthodox.org/wp/praying-at-home-2/typika/ --service typika` (or a saved `.html`) -> `local/typika_template.json` (git-ignored). `data/typika_sections.yaml`: anchors on the page's headings; Epistle, Gospel, Kontakion and Apolytikia bodies become slots, so any week's page works. Bold page text -> role People (everyone), normal type -> Reader.
+- Forms (`form=`): **church** (default, as the parish variables sheet): Prokeimenon before the Epistle and Alleluia after it (Rules `liturgy.prokeimenon`/`liturgy.alleluia`), "Glory to you, Lord, glory to you." before and after the Gospel, the page's "said, not chanted … omitted" rubric hidden. **home**: the page as is (rubric, no Prokeimenon/Alleluia/Gospel responses). UI toggle shown only for the Typika.
+- Prokeimenon said as the sheet: Reader announces it (tone only when the hymn id carries one), refrain (Reader, People), verse(s) + refrain, then "first half …" / "… second half". No clergy lines: Deacon/Priest -> Reader, Choir -> People.
+- Apolytikia: all of `liturgy.apolytikia`, then the parish patron's from the page (fixed, as in the Liturgy booklet). Kontakion: `liturgy.kontakion`. Readings: calendar DB.
+- Theotokion: `festal_hymns:` placement of `liturgy.megalynarion` (as "It is truly meet" in the Liturgy): an ordinary Sunday keeps the page's text, and so does a St Basil Sunday (his megalynarion belongs to his Liturgy; `except:` in the YAML).
+- Always the Typical Psalms (102, 145) and Beatitudes: festal antiphons / entrance hymn / trisagion are never placed. Dismissal: the page's fixed text.
+- Not covered: Paschal-season changes (commented out on the page); no music.
 
 ## Known gaps / guesses
 Alleluia verses; prokeimenon music (none published); Litany of Fervent Supplication text (booklet gives music only); Sunday-only; saint's communion hymn; seasonal rubrics collapsed; the booklet is Tone 6/Nov 8 so Nov-8-specific text (Archangels) is replaced by rules/ANCA/DCS content. Only DCS 2026 is online.
