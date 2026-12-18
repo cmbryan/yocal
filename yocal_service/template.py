@@ -257,6 +257,16 @@ def _bracket_blocks(blocks: list, conds: list | None = None) -> list:
     return out
 
 
+def tag_blocks(blocks: list, rules: list | None) -> list:
+    """Section config `block_when:` [{match, when | when_slot | when_fill}]: tags the first-matching plain block (by its text) with the
+    condition under which compose shows it (see compose.block_shown); untagged blocks are always shown."""
+    for b in blocks:
+        r = next((r for r in rules or [] if b["t"] != "slot" and re.search(r["match"], b.get("text", ""))), None)
+        if r:
+            b.update({k: r[k] for k in ("when", "when_slot", "when_fill", "label") if k in r})
+    return blocks
+
+
 _CFG = {}
 
 
