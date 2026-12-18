@@ -75,8 +75,9 @@ sections:
     replace: vespers.apolytikia
     music: [{key: apolytikion, title: Apolytikion, dcs: '^apolytikion\d*\.'}]
   - {id: closing, start: '^D: Let us pray to the Lord\.$', title: The Blessing, keep_first: true}
-  # Dismissal placeholders ("the appointed characteristic phrase", "N. (the saint of the day)") stay as printed (constant; open question #89).
+  # Dismissal: the Great Dismissal's phrase and saint of the day come from the Liturgy Rules of the same liturgical day (Typikon Ch I s4 p.17; #89).
   - id: dismissal
     start: '^The Dismissal$'
     title: The Dismissal
+    spans: [{start: '^P: May He \(insert', until: '^C: Amen\.', slot: dismissal, keep: true}]
     block_when: [{match: '^If there has been an Artoklasia', when_slot: vespers.litia, when_fill: {litia: true}}]

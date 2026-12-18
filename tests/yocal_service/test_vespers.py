@@ -38,7 +38,7 @@ def test_vespers_section_map():
     cfg = _cfg()
     ids = [s["id"] for s in cfg["sections"]]
     assert len(ids) == len(set(ids))
-    assert [x for s in cfg["sections"] for x in _slots(s)] == SLOT_ORDER
+    assert [x for s in cfg["sections"] for x in _slots(s)] == SLOT_ORDER + ["dismissal"]
     assert all(s in compose.RESOLVERS and compose.ENGINE_SLOT[s] == s for s in SLOT_ORDER)
     rules_slots = yaml.safe_load(open("yocal_rules/data/rules/slots.yaml", encoding="utf-8"))
     assert {s for s in rules_slots if s.startswith("vespers.")} <= set(SLOT_ORDER)  # every Rules slot has a place in the service
@@ -76,7 +76,7 @@ def test_vespers_template_text_is_git_ignored():
 @needs_template
 def test_vespers_template_fixed_text_and_slots():
     secs = {s["id"]: s for s in template.load("vespers")["sections"]}
-    assert [b["slot"] for s in secs.values() for b in s["blocks"] if b["t"] == "slot"] == SLOT_ORDER
+    assert [b["slot"] for s in secs.values() for b in s["blocks"] if b["t"] == "slot"] == SLOT_ORDER + ["dismissal"]
     gl = secs["gladsome_light"]["blocks"]
     assert [b["role"] for b in gl] == ["Choir"] and gl[0]["text"].lower().startswith("gladsome light") and len(gl[0]["text"]) > 200
     assert any(b.get("role") == "Deacon" and b["text"].startswith("Wisdom") for b in secs["entrance"]["blocks"])
@@ -96,7 +96,7 @@ def test_vespers_feast_eve_and_ordinary_saturday():
     r, secs = run("2026-11-20")  # eve of the Entrance: readings and Lity appointed by the Rules
     assert r["sections"] and not r["notes"]
     assert FEAST_ONLY <= set(secs)
-    assert [b["slot"] for s in r["sections"] for b in s["blocks"] if b["t"] == "variable"] == SLOT_ORDER
+    assert [b["slot"] for s in r["sections"] for b in s["blocks"] if b["t"] == "variable"] == SLOT_ORDER + ["dismissal"]  # the Dismissal is filled by the Liturgy Rules of the day
     assert [b["t"] for b in secs["gladsome_light"]["blocks"]] == ["line"]
     var = {b["slot"]: b for s in r["sections"] for b in s["blocks"] if b["t"] == "variable"}
     assert var["vespers.readings"]["caption"] and var["vespers.kathisma"]["caption"] == ["No Rule decides this part yet."]
@@ -105,6 +105,22 @@ def test_vespers_feast_eve_and_ordinary_saturday():
     assert not FEAST_ONLY & set(secs)
     assert list(secs)[:3] == ["opening", "psalm_103", "anoixantaria"] and list(secs)[-2:] == ["closing", "dismissal"]
     assert any(p.get("hymn") == "oct/t7/sun/apolytikion" for b in secs["apolytikia"]["blocks"] for p in b["paragraphs"])
+
+
+@needs_template
+def test_vespers_dismissal_filled_by_rules():
+    """The booklet's Dismissal placeholders are filled from the day's Rules (#89): phrase and saint of the day."""
+    def text(d):
+        r = compose.compose(dt.date.fromisoformat(d), "vespers", offline=True, fetch_music=False)
+        sec = next(s for s in r["sections"] if s["id"] == "dismissal")
+        return " ".join(p["text"] for b in sec["blocks"] if b["t"] == "variable" for p in b["paragraphs"])
+
+    for d in ("2026-11-20", "2026-11-14"):
+        t = text(d)
+        assert "insert the appointed" not in t and "(the saint of the day)" not in t and "N." not in t and "clause" not in t
+    assert text("2026-11-20").startswith("May Christ our true God")  # Entrance: no characteristic phrase (Typikon Ch I s4 p.17-18)
+    assert text("2026-11-14").startswith("May he who rose from the dead")  # Saturday evening: the Sunday's phrase
+    assert "Gurias" in text("2026-11-14")
 
 
 @needs_template
@@ -164,7 +180,7 @@ def test_vespers_closing_order_and_conditional_rubrics():
     assert any(t.startswith("Glory to you, Christ God") for t in _texts(secs["dismissal"]))
     assert _texts(secs["dismissal"])[-1].startswith("If there has been an Artoklasia")  # last block of the Dismissal
     assert not any("Akathist" in t for t in _texts(secs["nunc_dimittis"]))  # Lenten Fridays only
-    assert any("the saint of the day" in t for t in _texts(secs["dismissal"]))  # placeholders printed as in the booklet (open question)
+    assert not any("the saint of the day" in t or "insert the appointed" in t for t in _texts(secs["dismissal"]))  # filled by the Rules (#89)
 
     ids, secs = run("2026-11-14")  # ordinary Saturday: no Artoklasia, no Akathist
     assert not any(t.startswith("If there has been an Artoklasia") for t in _texts(secs["dismissal"]))

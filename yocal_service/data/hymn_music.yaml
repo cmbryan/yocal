@@ -5,7 +5,7 @@
 # `prefer`: the default selection for the stand (music.hymn_assets ranks matching scores first). URLs only (public repo).
 # Tone / model melody of a hymn is not recorded here (#86).
 
-lit/vespers/theotoke_parthene:   # Artoklasia: "O Virgin Theotokos, rejoice" (DCS skeleton lity)
+lit/vespers/theotoke_parthene:   # Artoklasia: "O Virgin Theotokos, rejoice" (DCS skeleton lity)   # sung once (parish: confirmed)
   title: "O Virgin Theotokos, rejoice (Artoklasia)"
   prefer: {lang: en, mode: 5, notation: western}   # parish booklet 2026-11-20 p.52 prints this very score (Dedes, "Mode pl. 1. Pa=D.", staff notation)
   scores:
@@ -18,7 +18,7 @@ lit/vespers/theotoke_parthene:   # Artoklasia: "O Virgin Theotokos, rejoice" (DC
 
 lit/vespers/artoklasia_ps33:     # Artoklasia: "Rich men turned poor" (Ps 33:11; DCS skeleton lity, psVE.breadhymn)
   title: "Rich men turned poor (Artoklasia)"
-  prefer: {lang: en}   # parish booklet 2026-11-20 p.54 prints another setting ("Mode pl. 1. Ke=A.", not on DCS); mode of the hymn: open question (#88)
+  prefer: {lang: en}   # parish booklet 2026-11-20 p.54 prints another setting ("Mode pl. 1. Ke=A.", not on DCS); the hymn is Grave mode (parish: confirmed), as the DCS score
   scores:
     - {url: "https://dcs.goarch.org/media/m/dedes/en/ho/ho10/w/lityartohymn.pdf", mode: 7}   # score heading "Rich men. Grave Mode. G=F." (Grave = pl. 3 = 7; English + Greek)
 

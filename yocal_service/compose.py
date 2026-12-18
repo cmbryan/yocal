@@ -201,6 +201,8 @@ def v_dismissal(day, f, ctx, template_text: str = "", **_):
     txt = template_text
     if not txt:
         return []
+    if txt.startswith("May He (insert"):  # the Vespers booklet's wording
+        return v_vespers_dismissal(d, txt)
     phrase = d["phrase"] or f"[characteristic phrase: {d['phrase_kind'] or 'to be determined'}]"
     txt = re.sub(r"May \[insert the appointed characteristic phrase\]", f"May {phrase}", txt)
     if d["saints"]:
@@ -213,7 +215,30 @@ def v_dismissal(day, f, ctx, template_text: str = "", **_):
     if d.get("clause_text"):  # the feast named in the Theotokos clause (hymns.THEOTOKOS_CLAUSE)
         txt = re.sub(r"(his all pure and holy Mother),( by the power)", rf"\1, whose {d['clause_text']} we now celebrate,\2", txt)
     out = [_P("Priest", txt, "pdf+rules")]
-    if d["clause"] and not (d.get("clause_text") and "we now celebrate" in txt):
+    if d["clause"] not in (None, "none") and not (d.get("clause_text") and "we now celebrate" in txt):
+        out.append(_P("", f"Also name the feast in the {d['clause']} clause (Rule liturgy.dismissal_phrase).", "gap"))
+    return out
+
+
+def v_vespers_dismissal(d: dict, txt: str) -> list:
+    """Great Vespers Dismissal (Typikon Ch I s4 p.17: the Great Dismissal, same phrase and saint rules as Matins/Liturgy). The day's
+    Rules are the Liturgy's for the same liturgical date (`liturgy.dismissal`, `liturgy.dismissal_phrase`); no author is named."""
+    kind = d["phrase_kind"]
+    if d["phrase"]:
+        phrase = f"May {d['phrase']}"
+    elif kind in (None, "plain", "none"):
+        phrase = "May"
+    else:
+        phrase = f"May [characteristic phrase: {kind}]"
+    txt = re.sub(r"^May He \(insert the appointed characteristic phrase\)", phrase, txt)
+    if d["saints"]:
+        txt = re.sub(r"of N\. \(the saint of the day\);", f"of {dismissal_names(d['saints'])};", txt)
+    else:
+        txt = re.sub(r", of N\. \(the saint of the day\);", ";", txt)
+    if d.get("clause_text"):
+        txt = re.sub(r"(His all-pure and all-immaculate holy Mother),", rf"\1, whose {d['clause_text']} we now celebrate,", txt)
+    out = [_P("Priest", txt, "pdf+rules")]
+    if d["clause"] not in (None, "none") and not (d.get("clause_text") and "we now celebrate" in txt):
         out.append(_P("", f"Also name the feast in the {d['clause']} clause (Rule liturgy.dismissal_phrase).", "gap"))
     return out
 
@@ -577,9 +602,20 @@ def compose(date: dt.date, service: str = "liturgy", db_path: str | None = None,
     ctx = dict(f)
     seasonal, pending = [], []
     res = {s: x for s, _, x in slots}
+    dres = (res.get("liturgy.dismissal"), res.get("liturgy.dismissal_phrase"))
+    if service == "vespers":  # Typikon Ch I s4 p.17: one Great Dismissal rule for Vespers, Matins, Liturgy: use the Liturgy Rules of the same liturgical day
+        try:
+            lit = {s: (m, x) for s, m, x in assemble.build("liturgy", calfacts.liturgical_date(service, date), calfacts.DEFAULT_DB).slots}
+        except assemble.OutOfScope:
+            lit = {}
+        dres = tuple(lit[k][1] if k in lit else None for k in ("liturgy.dismissal", "liturgy.dismissal_phrase"))
+        for k in ("liturgy.dismissal", "liturgy.dismissal_phrase"):
+            if k in lit:
+                x = lit[k][1]
+                engine[k] = {"label": f"{lit[k][0]['label']} (the day's Liturgy Rule)", "status": x.status, "lines": render.describe(k, x, f), "fill": x.fill, "rule": (x.rule or {}).get("id")}
     hctx = {"con": texts.load(), "parish": texts.parish_texts(), "pending": pending, "form": form,
             "hymns": {s: hymns.for_slot(s, x, f) for s, x in res.items()},
-            "dismissal": hymns.dismissal(res.get("liturgy.dismissal"), res.get("liturgy.dismissal_phrase"), f)}
+            "dismissal": hymns.dismissal(*dres, f)}
     hymn_cfgs = template.festal_cfgs(service)
     resolvers = {**RESOLVERS, **TYPIKA_RESOLVERS} if service == "typika" else RESOLVERS
     captions = {s: [c.lstrip("- ").strip() for c in e["lines"]] for s, e in engine.items()}
